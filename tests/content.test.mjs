@@ -80,6 +80,13 @@ test('内容管理：资料、About、技能双模式、经历与迁移数据', 
   const login = await api('/api/auth/login', json('POST', { username, password }))
   assert.equal(login.status, 200)
 
+  // 概览统计字段
+  const stats = await api('/api/admin/stats')
+  assert.equal(stats.status, 200)
+  assert.equal(typeof stats.body.data.unreadMessages, 'number')
+  assert.equal(typeof stats.body.data.media, 'number')
+  assert.ok('lastBackupAt' in stats.body.data)
+
   // 个人资料保存
   const savedProfile = await api('/api/admin/profile', json('PUT', {
     name: '测试姓名', email: 'test@example.com', avatar: '/uploads/avatar.png',

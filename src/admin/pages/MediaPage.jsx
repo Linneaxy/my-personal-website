@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Upload, Trash2, Loader2, Check, Copy } from 'lucide-react'
+import { Upload, Trash2, Loader2, Check, Copy, Search } from 'lucide-react'
 import { adminApi } from '../api'
 import { ConfirmDialog, Toast, PageHead, ErrorBox, Loading, Empty } from '../ui'
 
@@ -14,6 +14,7 @@ export default function MediaPage() {
   const [confirm, setConfirm] = useState(null)
   const [toast, setToast] = useState(null)
   const [copied, setCopied] = useState('')
+  const [query, setQuery] = useState('')
 
   const load = () => {
     setLoading(true); setError('')
@@ -61,30 +62,41 @@ export default function MediaPage() {
 
   if (error) return <><PageHead title="图片素材" description="上传与管理图片" /><ErrorBox message={error} onRetry={load} /></>
 
+  const keyword = query.trim().toLowerCase()
+  const visible = keyword
+    ? items.filter((item) => [item.originalName, item.filename, item.path].some((value) => String(value || '').toLowerCase().includes(keyword)))
+    : items
+
   return (
     <>
       <PageHead title="图片素材" description="上传图片后可复制路径，在项目表单中用作封面。"
         action={
-          <label className="admin-btn admin-btn--primary admin-upload-btn">
-            {uploading ? <Loader2 className="admin-spin" size={16} /> : <Upload size={16} />}
-            {uploading ? '上传中…' : '上传图片'}
-            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleUpload} hidden />
-          </label>
+          <div className="admin-media-tools">
+            <label className="admin-media-search">
+              <Search size={15} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索文件名或路径" aria-label="搜索图片" />
+            </label>
+            <label className="admin-btn admin-btn--primary admin-upload-btn">
+              {uploading ? <Loader2 className="admin-spin" size={16} /> : <Upload size={16} />}
+              {uploading ? '上传中…' : '上传图片'}
+              <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleUpload} hidden />
+            </label>
+          </div>
         } />
-      <p className="admin-hint" style={{ marginBottom: 16 }}>支持 JPG、PNG、GIF、WebP，单张不超过 5MB。文件安全存储，数据库只保存路径。</p>
+      <p className="admin-hint" style={{ marginBottom: 16 }}>支持 JPG、PNG、GIF、WebP，单张不超过 5MB。上传后会真实解码并记录宽高；文件安全存储，数据库只保存路径。</p>
 
-      {loading ? <Loading text="正在加载素材…" /> : items.length === 0 ? (
-        <Empty>素材库还是空的，点「上传图片」添加第一张。</Empty>
+      {loading ? <Loading text="正在加载素材…" /> : visible.length === 0 ? (
+        <Empty>{keyword ? '没有匹配的图片，试试其他关键词。' : '素材库还是空的，点「上传图片」添加第一张。'}</Empty>
       ) : (
         <div className="admin-media-grid">
-          {items.map((item) => (
+          {visible.map((item) => (
             <div className="admin-media-card" key={item.id}>
               <div className="admin-media-card__preview">
                 <img src={item.path} alt={item.originalName} loading="lazy" />
               </div>
               <div className="admin-media-card__body">
                 <strong title={item.originalName}>{item.originalName}</strong>
-                <span>{fmtSize(item.size)} · {fmtDate(item.createdAt)}</span>
+                <span>{item.width > 0 && item.height > 0 ? `${item.width}×${item.height} · ` : ''}{fmtSize(item.size)} · {fmtDate(item.createdAt)}</span>
                 <div className="admin-media-card__actions">
                   <button className="admin-btn admin-btn--ghost admin-btn--sm" onClick={() => copyPath(item.path)}>
                     {copied === item.path ? <Check size={13} /> : <Copy size={13} />}

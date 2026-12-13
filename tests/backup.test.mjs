@@ -104,6 +104,11 @@ test('完整备份与恢复：一致性、回滚、外键、保留策略', async
   assert.match(fullBackup.body.data.filename, /^backup-full-/)
   assert.equal(fullBackup.body.data.files, 1)
 
+  // 概览应显示最近一次成功备份时间
+  const stats = await api('/api/admin/stats')
+  assert.equal(stats.status, 200)
+  assert.ok(stats.body.data.lastBackupAt, '创建备份后概览应显示最近备份时间')
+
   const list = await api('/api/admin/backups')
   assert.equal(list.status, 200)
   assert.deepEqual(list.body.data.map((item) => item.type).sort(), ['db', 'full'])

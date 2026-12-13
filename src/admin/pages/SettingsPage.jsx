@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Database, Images, RotateCcw, Loader2, ShieldCheck } from 'lucide-react'
+import { Database, Images, RotateCcw, Loader2, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { adminApi } from '../api'
 import { ConfirmDialog, Toast, PageHead, ErrorBox, Loading, Empty } from '../ui'
 
@@ -13,6 +13,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState('')
   const [confirm, setConfirm] = useState(null)
   const [toast, setToast] = useState(null)
+  const [actionError, setActionError] = useState('')
 
   const load = () => {
     setLoading(true); setError('')
@@ -38,10 +39,12 @@ export default function SettingsPage() {
     try {
       const item = await adminApi.createBackup(type)
       setToast({ type: 'success', message: type === 'full' ? '完整备份已创建（数据库 + 全部图片）' : '数据库备份已创建' })
+      setActionError('')
       await load()
       return item
     } catch (err) {
       setToast({ type: 'error', message: err.message })
+      setActionError(err.message)
       return null
     } finally {
       setBusy('')
@@ -53,10 +56,12 @@ export default function SettingsPage() {
     try {
       await adminApi.restoreBackup(confirm.filename)
       setToast({ type: 'success', message: '恢复完成，数据库与图片已同步' })
+      setActionError('')
       setConfirm(null)
       await load()
     } catch (err) {
       setToast({ type: 'error', message: err.message })
+      setActionError(err.message)
       setConfirm(null)
     } finally {
       setBusy('')
@@ -78,6 +83,13 @@ export default function SettingsPage() {
             </button>
           </div>
         } />
+
+      {actionError && (
+        <div className="admin-alert admin-backup-error" role="alert">
+          操作失败：{actionError}
+          <button onClick={() => setActionError('')}>知道了</button>
+        </div>
+      )}
 
       <div className="admin-panel">
         <div className="admin-panel__head"><h2><ShieldCheck size={18} /> 备份记录</h2><span>保存在服务器安全目录，最多保留 20 份</span></div>
@@ -109,14 +121,18 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <p className="admin-hint" style={{ marginTop: 14 }}>
-        恢复前系统会自动为当前数据库和图片创建安全备份；恢复过程中任何一步失败都会回滚到操作前状态。完整备份会同时替换上传图片，数据库备份只恢复数据、不改动图片文件。
-      </p>
+      <div className="admin-backup-warning" role="note">
+        <AlertTriangle size={18} />
+        <div>
+          <strong>恢复属于高风险操作，请先看清影响范围</strong>
+          <p>所选备份会完全覆盖当前数据库；完整备份还会替换整个上传图片目录。备份之后新增或修改的内容都会丢失。系统会先自动创建安全备份，任一步失败都会回滚，但建议在恢复前先手动创建一份当前状态的备份。</p>
+        </div>
+      </div>
 
       {confirm && (
         <ConfirmDialog
           title="确认恢复到此备份？"
-          message={`「${confirm.filename}」${confirm.type === 'full' ? '中的数据库和全部图片' : '中的全部数据'}将覆盖当前内容。系统会自动创建安全备份，失败时自动回滚，但恢复后新产生的内容会丢失。`}
+          message={`「${confirm.filename}」${confirm.type === 'full' ? '中的数据库和全部图片' : '中的全部数据'}将覆盖当前内容。此操作不可直接撤销，恢复后新产生的内容会丢失；系统会自动创建安全备份，失败时自动回滚。确认你已经了解风险吗？`}
           onCancel={() => setConfirm(null)}
           onConfirm={doRestore}
           busy={busy === 'restore'}
