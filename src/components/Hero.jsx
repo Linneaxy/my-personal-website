@@ -1,9 +1,13 @@
 import { ArrowRight, ArrowUpRight, MapPin, Sparkles, CircleCheck } from 'lucide-react'
-import { profile } from '../data/profile'
+import { profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import SocialLinks from './SocialLinks'
 import Reveal from './Reveal'
 
+const toHeroProfile = (data) => ({ ...data, heroTitle: [data.heroTitleTop, data.heroAccent] })
+
 export default function Hero() {
+  const { data: profile } = useApiData('/api/profile', fallbackProfile, toHeroProfile)
   return (
     <section className="hero" id="home">
       <div className="hero__glow hero__glow--one" aria-hidden="true" />

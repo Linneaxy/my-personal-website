@@ -26,11 +26,14 @@ const faviconUri = `data:image/svg+xml;base64,${Buffer.from(favicon).toString('b
 // 防止 JS 中出现 </script> 提前结束脚本标签
 const safeJs = js.replace(/<\/script/gi, '<\\/script')
 
-// 使用函数形式的替换，避免内容中的 $& 等序列被当作替换语法解析
+// 关键：先替换 CSS link，再内联 JS。
+// 因为 JS 代码字符串里本身含有 "<link rel=...>" 文本，若先内联 JS，
+// 后面的 link 替换会把 JS 里的字符串也误替换，破坏脚本导致白屏。
+// 均使用函数形式替换，避免内容中的 $& 等序列被当作替换语法解析。
 html = html
   .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="${faviconUri}" />`)
-  .replace(/<script type="module"[^>]*><\/script>/, () => `<script type="module">${safeJs}</script>`)
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`)
+  .replace(/<script type="module"[^>]*><\/script>/, () => `<script type="module">${safeJs}</script>`)
 
 const output = path.join(root, '个人网站-最终版.html')
 fs.writeFileSync(output, html, 'utf8')

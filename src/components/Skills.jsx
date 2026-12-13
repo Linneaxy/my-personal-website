@@ -1,11 +1,13 @@
 import { LayoutGrid, Wrench, Database } from 'lucide-react'
-import { skills } from '../data/profile'
+import { skills as fallbackSkills } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 
 const iconMap = { LayoutGrid, Wrench, Database }
 
 export default function Skills() {
+  const { data: skills } = useApiData('/api/skills', fallbackSkills)
   return (
     <section className="section section--skills" id="skills">
       <div className="container">
@@ -27,17 +29,26 @@ export default function Skills() {
                   <span className="skill-card__count">{items.length} 项</span>
                 </div>
                 <div className="skill-card__list">
-                  {items.map(({ name, level }) => (
-                    <div className="skill" key={name}>
-                      <div className="skill__label">
-                        <span>{name}</span>
-                        <span className="skill__level">{level}%</span>
+                  {items.map((item) => {
+                    const isStatus = item.displayMode === 'status'
+                    return (
+                      <div className="skill" key={item.name}>
+                        <div className="skill__label">
+                          <span>{item.name}</span>
+                          <span className={isStatus ? 'skill__status' : 'skill__level'}>
+                            {isStatus ? (item.status || '学习中') : `${item.level ?? 0}%`}
+                          </span>
+                        </div>
+                        {isStatus ? (
+                          <div className="skill__status-track"><span className="skill__status-dot" /></div>
+                        ) : (
+                          <div className="skill__track">
+                            <div className="skill__bar" style={{ '--level': `${item.level ?? 0}%` }} />
+                          </div>
+                        )}
                       </div>
-                      <div className="skill__track">
-                        <div className="skill__bar" style={{ '--level': `${level}%` }} />
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </Reveal>
             )

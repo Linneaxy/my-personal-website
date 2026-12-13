@@ -29,3 +29,16 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# SQLite 数据库文件（含 WAL 日志）
+server/data/*.db
+server/data/*.db-shm
+server/data/*.db-wal
+
+# 持久化数据：Session、上传图片、数据库备份（均含隐私或用户内容）
+server/data/sessions.db
+server/data/uploads/
+server/data/backups/
+
+# 本地源码备份压缩包（含数据库快照，不提交）
+个人网站-源码备份-*.zip

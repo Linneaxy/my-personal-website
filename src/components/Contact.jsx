@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { Mail, MapPin, Send, Copy, Check, CircleCheck } from 'lucide-react'
-import { profile } from '../data/profile'
+import { profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 import SocialLinks from './SocialLinks'
 
 export default function Contact() {
+  const { data: profile } = useApiData('/api/profile', fallbackProfile)
   const [copied, setCopied] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
+  const [form, setForm] = useState({ name: '', email: '', message: '', website: '' })
+  const [status, setStatus] = useState('idle') // idle | sending | success | error
+  const [hint, setHint] = useState('')
 
   const copyEmail = async () => {
     try {
@@ -19,11 +23,25 @@ export default function Contact() {
     }
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    const subject = encodeURIComponent(`网站留言：来自 ${form.name}`)
-    const body = encodeURIComponent(`${form.message}\n\n—— ${form.name}\n邮箱：${form.email}`)
-    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`
+    setStatus('sending')
+    setHint('')
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.name, email: form.email, content: form.message, website: form.website }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || !payload?.ok) throw new Error(payload?.error?.message || '提交失败')
+      setStatus('success')
+      setHint('留言已发送，我会尽快回复你。')
+      setForm({ name: '', email: '', message: '', website: '' })
+    } catch (err) {
+      setStatus('error')
+      setHint(err.message === 'Failed to fetch' ? '当前无法连接服务器，请稍后重试或直接发邮件给我。' : `提交失败：${err.message}`)
+    }
   }
 
   return (
@@ -40,7 +58,7 @@ export default function Contact() {
           <Reveal className="contact__info">
             <h3>很高兴认识你</h3>
             <p>
-              我通常会在 24 小时内回复邮件。如果你有具体的需求，提前告诉我背景与目标，
+              我通常会在 24 小时内回复。如果你有具体的需求，提前告诉我背景与目标，
               能让我们的第一次沟通更高效。
             </p>
 
@@ -109,10 +127,16 @@ export default function Contact() {
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                 />
               </label>
-              <button className="btn btn--primary btn--block" type="submit">
-                发送消息 <Send size={16} aria-hidden="true" />
+              {/* 蜜罐字段：对真人隐藏，机器人常会填写 */}
+              <label className="contact__honeypot" aria-hidden="true">
+                <span>请留空</span>
+                <input type="text" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+              </label>
+              <button className="btn btn--primary btn--block" type="submit" disabled={status === 'sending'}>
+                {status === 'sending' ? '发送中…' : '发送消息'} <Send size={16} aria-hidden="true" />
               </button>
-              <p className="form-note">提交后会打开你的邮件客户端，信息不会存储在任何服务器上。</p>
+              {hint && <p className={`form-note ${status === 'error' ? 'form-note--error' : status === 'success' ? 'form-note--success' : ''}`}>{hint}</p>}
+              {!hint && <p className="form-note">留言会直接发送到我的后台，我会在 24 小时内回复。</p>}
             </form>
           </Reveal>
         </div>

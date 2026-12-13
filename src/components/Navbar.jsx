@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Menu, X, ArrowUpRight } from 'lucide-react'
-import { navItems, profile } from '../data/profile'
+import { navItems, profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 
 export default function Navbar() {
+  const { data: profile } = useApiData('/api/profile', fallbackProfile)
   const [scrolled, setScrolled] = useState(false)
   const [active, setActive] = useState('#home')
   const [menuOpen, setMenuOpen] = useState(false)

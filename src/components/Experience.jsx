@@ -1,9 +1,11 @@
 import { BriefcaseBusiness } from 'lucide-react'
-import { experience } from '../data/profile'
+import { experience as fallbackExperience } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 
 export default function Experience() {
+  const { data: experience } = useApiData('/api/experiences', fallbackExperience)
   return (
     <section className="section section--experience" id="experience">
       <div className="container">

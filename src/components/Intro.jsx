@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { profile } from '../data/profile'
+import { profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 
 const YEAR = new Date().getFullYear()
 
 /** 开场动画：Logo 遮罩 → 上滑退出，退出后首页内容依次淡入 */
 export default function Intro() {
+  const { data: profile } = useApiData('/api/profile', fallbackProfile)
   const [phase, setPhase] = useState('enter') // enter -> exit -> done
 
   useEffect(() => {

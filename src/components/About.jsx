@@ -1,11 +1,14 @@
 import { Code2, Palette, Users, Quote } from 'lucide-react'
-import { about, profile } from '../data/profile'
+import { about as fallbackAbout, profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 
 const iconMap = { Code2, Palette, Users }
 
 export default function About() {
+  const { data: about } = useApiData('/api/about', fallbackAbout)
+  const { data: profile } = useApiData('/api/profile', fallbackProfile)
   return (
     <section className="section section--about" id="about">
       <div className="container">

@@ -1,10 +1,12 @@
 import { ArrowUp } from 'lucide-react'
-import { navItems, profile } from '../data/profile'
+import { navItems, profile as fallbackProfile } from '../data/profile'
+import { useApiData } from '../hooks/useApiData'
 import SocialLinks from './SocialLinks'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
 export default function Footer() {
+  const { data: profile } = useApiData('/api/profile', fallbackProfile)
   return (
     <footer className="footer">
       <div className="container footer__inner">
