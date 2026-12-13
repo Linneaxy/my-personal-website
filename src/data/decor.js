@@ -38,3 +38,17 @@ export const decorImages = [
 
 // About 区域默认展示的装饰图
 export const aboutDecor = decorImages[0]
+
+/**
+ * Hero 首屏背景配置。
+ * 模板自带的两个 cloudfront 视频链接已失效（502 / 无法连接），因此默认用本地装饰图，
+ * 配合 CSS 噪点与渐变实现同样的电影感，不依赖任何外部失效资源。
+ *
+ * 若你以后有自己的视频：把 video 填成可访问的 mp4 地址即可自动切换为视频背景；
+ * image 作为视频加载前的封面与兜底，始终保留。两者都只用装饰素材，不代表真实项目或经历。
+ */
+export const heroMedia = {
+  video: '',                                  // 例如 '/media/hero.mp4'，留空则用图片
+  image: decorImages[3].path,                  // 极简建筑与几何光影
+  alt: '极简建筑与几何光影',
+}

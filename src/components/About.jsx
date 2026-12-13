@@ -1,58 +1,37 @@
-import { useState } from 'react'
 import { about as fallbackAbout, profile as fallbackProfile } from '../data/profile'
-import { aboutDecor } from '../data/decor'
 import { useApiData } from '../hooks/useApiData'
+import AnimatedLetters from './AnimatedLetters'
+import WordsPullUpMultiStyle from './WordsPullUpMultiStyle'
 import Reveal from './Reveal'
-import SectionHeading from './SectionHeading'
 
 export default function About() {
   const { data: about } = useApiData('/api/about', fallbackAbout)
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
-  const [imageOk, setImageOk] = useState(true)
   const paragraphs = about.paragraphs ?? []
-  const highlights = about.highlights ?? []
-  const hasImage = Boolean(aboutDecor?.path) && imageOk
+
+  // 三段标题全部来自真实资料：姓名 / 真实身份定位 / 真实发展方向
+  const segments = [
+    { text: `我是 ${profile.name}，`, className: 'seg-normal' },
+    { text: profile.heroTitle?.[1] ?? '在代码里持续成长', className: 'seg-serif' },
+    { text: paragraphs[0] ? '在课堂内外，认真把学到的东西做成作品。' : '把课堂所学，做成真正能跑起来的作品。', className: 'seg-normal' },
+  ]
 
   return (
     <section className="section section--about" id="about">
       <div className="container">
-        <SectionHeading eyebrow={about.eyebrow} title={about.title} />
+        <div className="about__card">
+          <span className="about__label">{about.eyebrow ?? '关于我'}</span>
 
-        <div className={`about__grid${hasImage ? '' : ' about__grid--wide'}`}>
-          <Reveal className="about__text">
-            {paragraphs[0] && <p className="about__lead">{paragraphs[0]}</p>}
-            {paragraphs.slice(1).map((paragraph, index) => (
-              <div className="about__paragraphs" key={index}>
-                <p>{paragraph}</p>
-              </div>
-            ))}
-            <div className="about__notes">
-              {highlights.map((item) => (
-                <div className="about__note" key={item.title}>
-                  <strong>{item.title}</strong>
-                  <span>{item.desc}</span>
-                </div>
-              ))}
-            </div>
-            <div className="about__facts">
-              <span><strong>现居</strong> {profile.location}</span>
-              <span><strong>状态</strong> {profile.availability}</span>
-            </div>
+          <h2 className="about__heading">
+            <WordsPullUpMultiStyle segments={segments} />
+          </h2>
+
+          {paragraphs[0] && <AnimatedLetters text={paragraphs[0]} className="about__scroll-text" />}
+
+          <Reveal className="about__facts" delay={200}>
+            <span><strong>现居</strong> {profile.location}</span>
+            <span><strong>状态</strong> {profile.availability}</span>
           </Reveal>
-
-          {hasImage && (
-            <Reveal className="about__visual" delay={120}>
-              <div className="about__media">
-                <img
-                  className="about__img"
-                  src={aboutDecor.path}
-                  alt={aboutDecor.alt}
-                  loading="lazy"
-                  onError={() => setImageOk(false)}
-                />
-              </div>
-            </Reveal>
-          )}
         </div>
       </div>
     </section>
