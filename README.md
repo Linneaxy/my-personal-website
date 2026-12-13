@@ -60,6 +60,16 @@ npm run build && npm run start
 - 生产环境不会生成临时账号；开发环境仍保留一次性随机账号方便本地测试。
 - HTTPS 反向代理建议只信任一层（`trust proxy = 1`），Session 数据库 `sessions.db` 位于非静态目录，不会被公开下载。
 
+### 自动化测试
+
+```bash
+npm test        # 7 个测试文件，使用独立临时数据目录，不触碰真实数据库
+npm run lint
+npm run build
+```
+
+覆盖范围：备份与恢复（含回滚、外键、保留策略）、生产配置校验、留言限流与 HMAC、图片解码与失败清理、登录权限与项目 CRUD、内容管理（资料/About/技能双模式/经历）、服务重启后的数据与 Session 持久化。
+
 ### 4. 使用后台
 
 访问 `/admin` 登录，左侧 9 个模块：
