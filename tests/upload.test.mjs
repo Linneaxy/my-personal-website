@@ -176,7 +176,7 @@ test('图片上传：解码校验、尺寸像素限制、失败清理、引用�
   // 迁移字段与数据完整性
   const columns = db.prepare('PRAGMA table_info(media)').all().map((c) => c.name)
   assert.ok(columns.includes('width') && columns.includes('height'), 'v7 迁移应增加宽高字段')
-  assert.equal(db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v, 7)
+  assert.ok(db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v >= 7, 'v7 宽高迁移应已应用')
   const row = db.prepare('SELECT width, height FROM media WHERE id = ?').get(okUpload.body.data.id)
   assert.equal(row.width, 40)
   assert.equal(row.height, 30)

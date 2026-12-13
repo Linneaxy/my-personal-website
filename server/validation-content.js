@@ -155,6 +155,10 @@ export function validateExperience(payload, { partial = false } = {}) {
   if (so !== undefined) out.sortOrder = so
   const pub = bool(payload.isPublic, '是否公开')
   if (pub !== undefined) out.isPublic = pub
+  if (payload.status !== undefined) {
+    if (!['draft', 'published', 'hidden'].includes(payload.status)) bad('内容状态不合法')
+    out.status = payload.status
+  }
   if (!partial && out.role === undefined) bad('经历标题不能为空')
   return out
 }

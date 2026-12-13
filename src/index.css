@@ -4,9 +4,10 @@
    全站颜色统一由这里的变量控制，JSX 中不散落硬编码颜色。
    ============================================================ */
 :root {
-  --bg: #000000;
-  --surface: #101010;          /* About 卡片 */
-  --surface-2: #212121;        /* Features 卡片 */
+  --bg: #000000;               /* Hero 首屏背景，保持纯黑电影感 */
+  --bg-soft: #121212;          /* Hero 之后区块背景，较首屏提亮一档 */
+  --surface: #1E1E1E;          /* About 卡片 / 弹窗 */
+  --surface-2: #2A2A2A;        /* 功能卡片 / 标签 */
   --primary: #DEDBC8;          /* Tailwind primary：主色文字与强调 */
   --cream: #E1E0CC;            /* 主文字（略暖于 primary） */
   --text: #E1E0CC;
@@ -59,7 +60,7 @@ img, svg { display: block; }
   margin-inline: auto;
 }
 
-.section { position: relative; padding: 116px 0; }
+.section { position: relative; padding: 116px 0; background: var(--bg-soft); }
 
 /* ============================================================
    Noise textures — 两个 feTurbulence 噪点工具类
@@ -357,7 +358,7 @@ img, svg { display: block; }
 /* ============================================================
    About — 居中暗卡 / 多段 pull-up / 滚动字符揭示
    ============================================================ */
-.section--about { background: #000; padding-block: clamp(80px, 12vh, 140px); }
+.section--about { background: var(--bg-soft); padding-block: clamp(80px, 12vh, 140px); }
 .about__card {
   max-width: 1100px;
   margin-inline: auto;
@@ -424,7 +425,7 @@ img, svg { display: block; }
 /* ============================================================
    Features — 4 列卡片网格（真实技能数据）
    ============================================================ */
-.section--skills { background: #000; overflow: hidden; }
+.section--skills { background: var(--bg-soft); overflow: hidden; }
 .features__noise {
   position: absolute; inset: 0; z-index: 0;
   opacity: .15; pointer-events: none; mix-blend-mode: screen;
@@ -589,7 +590,7 @@ img, svg { display: block; }
 /* ============================================================
    Footer — 极简
    ============================================================ */
-.footer { padding: 56px 0 30px; border-top: 1px solid var(--border); background: #000; }
+.footer { padding: 56px 0 30px; border-top: 1px solid var(--border); background: var(--bg-soft); }
 .footer__inner { display: flex; align-items: flex-start; justify-content: space-between; gap: 40px; }
 .footer__brand p { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
 .footer__nav { display: flex; flex-wrap: wrap; gap: 12px 22px; padding-top: 4px; }
@@ -663,3 +664,28 @@ img, svg { display: block; }
   .words-pull__word { transform: none; opacity: 1; }
   .feature-card { transform: none; opacity: 1; }
 }
+
+/* ============================================================
+   Preview — 草稿预览页（复用前台区块样式，加管理员提示条）
+   ============================================================ */
+.preview-app { min-height: 100vh; background: var(--bg-soft); }
+.preview-bar {
+  position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 12px 24px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+  color: var(--muted); font-size: 12px;
+}
+.preview-bar__back { display: inline-flex; align-items: center; gap: 6px; color: var(--cream); }
+.preview-body { padding: 40px 0 80px; }
+.preview-loading, .preview-error { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 240px; color: var(--muted); }
+.preview-status {
+  display: inline-block; margin-top: 18px; padding: 5px 12px; border: 1px solid var(--border);
+  border-radius: 999px; color: var(--muted); font-size: 11px;
+}
+.preview-project { max-width: 720px; margin-inline: auto; }
+.preview-project__body { padding: 26px 0; }
+.preview-project__body h2 { margin: 0 0 12px; font-size: 26px; color: var(--cream); }
+.preview-project__body p { color: var(--muted); line-height: 1.8; }
+.preview-links { display: flex; gap: 16px; margin-top: 18px; }
+.preview-links a { color: var(--cream); }
+.preview-exp { max-width: 720px; margin-inline: auto; display: block; }
+.preview-exp h3 { margin: 8px 0; color: var(--cream); font-size: 20px; }

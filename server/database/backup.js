@@ -16,7 +16,7 @@ fs.mkdirSync(config.backupDir, { recursive: true })
 
 const TABLES = [
   'projects', 'site_profile', 'about_contents', 'skills_categories', 'skills',
-  'experiences', 'media', 'messages', 'schema_migrations',
+  'experiences', 'media', 'messages', 'site_settings', 'schema_migrations',
 ]
 const AUTOINC = ['projects', 'skills_categories', 'skills', 'experiences', 'media', 'messages']
 const DB_RE = /^backup-db-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.db$/

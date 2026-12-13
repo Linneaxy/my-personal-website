@@ -98,6 +98,10 @@ test('完整备份与恢复：一致性、回滚、外键、保留策略', async
   const dbBackup = await api('/api/admin/backups', json('POST', { type: 'db' }))
   assert.equal(dbBackup.status, 201, JSON.stringify(dbBackup.body))
   assert.match(dbBackup.body.data.filename, /^backup-db-/)
+  // 备份必须包含新增的 site_settings 表，否则恢复会丢失网站设置
+  const backupProbe = new Database(path.join(tempDir, 'backups', dbBackup.body.data.filename), { readonly: true })
+  assert.equal(backupProbe.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='site_settings'").get().n, 1)
+  backupProbe.close()
 
   const fullBackup = await api('/api/admin/backups', json('POST', { type: 'full' }))
   assert.equal(fullBackup.status, 201, JSON.stringify(fullBackup.body))

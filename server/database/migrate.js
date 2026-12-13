@@ -241,6 +241,58 @@ const migrations = [
       }
     },
   },
+  {
+    version: 8,
+    name: '网站设置表与内容状态字段',
+    up(db) {
+      // 网站全局配置：用 JSON 分组，后续加字段无需再改表结构
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS site_settings (
+          id           INTEGER PRIMARY KEY CHECK (id = 1),
+          basic        TEXT NOT NULL DEFAULT '{}',
+          seo          TEXT NOT NULL DEFAULT '{}',
+          share        TEXT NOT NULL DEFAULT '{}',
+          social_links TEXT NOT NULL DEFAULT '[]',
+          updated_at   TEXT NOT NULL
+        );
+      `)
+      if (tableEmpty(db, 'site_settings')) {
+        const profile = db.prepare('SELECT name, english_name, description, email FROM site_profile WHERE id = 1').get() || {}
+        db.prepare(`
+          INSERT INTO site_settings (id, basic, seo, share, social_links, updated_at)
+          VALUES (1, @basic, @seo, @share, '[]', @now)
+        `).run({
+          basic: JSON.stringify({
+            siteName: profile.name || '', subtitle: profile.english_name || '', logo: '',
+            description: profile.description || '', footerCopyright: '', icp: '',
+            contactEmail: profile.email || '',
+          }),
+          // 默认值取自现有 index.html 的真实文案，不编造内容；canonical 留空表示未配置
+          seo: JSON.stringify({
+            title: 'liyaxin · 计算机专业大二学生',
+            description: 'liyaxin — 浙大城市学院计算机专业大二本科生。在代码里持续成长。',
+            keywords: '', ogTitle: '', ogDescription: '', ogImage: '', canonical: '',
+          }),
+          share: JSON.stringify({ title: '', description: '', image: '' }),
+          now: now(),
+        })
+      }
+      // 内容状态：旧公开数据迁移为 published，旧隐藏数据迁移为 hidden
+      for (const table of ['projects', 'experiences']) {
+        if (!columnExists(db, table, 'status')) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN status TEXT NOT NULL DEFAULT 'published'`)
+          db.exec(`UPDATE ${table} SET status = 'hidden' WHERE is_public = 0`)
+        }
+      }
+      // About 是单例表：原字段保留已发布内容，草稿单独存，避免草稿覆盖线上
+      if (!columnExists(db, 'about_contents', 'status')) {
+        db.exec("ALTER TABLE about_contents ADD COLUMN status TEXT NOT NULL DEFAULT 'published'")
+      }
+      if (!columnExists(db, 'about_contents', 'draft_data')) {
+        db.exec("ALTER TABLE about_contents ADD COLUMN draft_data TEXT NOT NULL DEFAULT ''")
+      }
+    },
+  },
 ]
 
 export function runMigrations(db) {

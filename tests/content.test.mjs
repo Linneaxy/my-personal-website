@@ -70,12 +70,15 @@ test('内容管理：资料、About、技能双模式、经历与迁移数据', 
   })
   await waitForServer()
 
-  // 迁移后的原有数据仍在
-  const seedProjects = await api('/api/projects')
-  assert.equal(seedProjects.body.data.length, 4, '迁移不能丢失原有项目')
+  // 迁移后的原有数据仍在（查数据库总数，公开 API 只返回 published 状态）
+  const { default: Database } = await import('better-sqlite3')
+  const probe = new Database(path.join(tempDir, 'site.db'), { readonly: true })
+  assert.equal(probe.prepare('SELECT COUNT(*) AS n FROM projects').get().n, 4, '迁移不能丢失原有项目')
+  assert.equal(probe.prepare('SELECT COUNT(*) AS n FROM experiences').get().n, 2, '迁移不能丢失原有经历')
+  assert.equal(probe.prepare('SELECT COUNT(*) AS n FROM site_settings').get().n, 1, 'v8 应建立网站设置表')
+  probe.close()
   const seedSkills = await api('/api/skills')
   assert.equal(seedSkills.body.data.reduce((sum, cat) => sum + cat.items.length, 0), 12, '迁移不能丢失原有技能')
-  assert.equal((await api('/api/experiences')).body.data.length, 2, '迁移不能丢失原有经历')
 
   const login = await api('/api/auth/login', json('POST', { username, password }))
   assert.equal(login.status, 200)

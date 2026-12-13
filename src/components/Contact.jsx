@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Mail, MapPin, Send, Copy, Check, CircleCheck } from 'lucide-react'
 import { profile as fallbackProfile } from '../data/profile'
 import { useApiData } from '../hooks/useApiData'
+import { useSiteSettings, resolveSocialLinks } from '../hooks/useSiteSettings'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 import SocialLinks from './SocialLinks'
 
 export default function Contact() {
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
+  const settings = useSiteSettings()
+  const socials = resolveSocialLinks(settings, profile.socials)
   const [copied, setCopied] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', message: '', website: '' })
   const [status, setStatus] = useState('idle') // idle | sending | success | error
@@ -90,7 +93,7 @@ export default function Contact() {
               </div>
             </div>
 
-            <SocialLinks items={profile.socials} className="contact__socials" />
+            <SocialLinks items={socials} className="contact__socials" />
           </Reveal>
 
           <Reveal className="contact__form-wrap" delay={120}>

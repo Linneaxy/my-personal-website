@@ -81,6 +81,7 @@ export function validateProjectInput(payload, { partial = false } = {}) {
     icon: asChoice(get('icon'), '图标', ICONS),
     sortOrder: asNumber(get('sortOrder'), '展示顺序', 0, 9999),
     isPublic: asBool(get('isPublic'), '是否公开'),
+    status: asChoice(get('status'), '内容状态', ['draft', 'published', 'hidden']),
   }
 
   for (const [key, value] of Object.entries(input)) {
@@ -99,6 +100,8 @@ export function validateProjectInput(payload, { partial = false } = {}) {
     input.icon ??= 'Blocks'
     input.sortOrder ??= 999
     input.isPublic ??= true
+    // 兼容旧调用：传了 isPublic 但没传 status 时，公开=published、隐藏=hidden
+    input.status ??= (input.isPublic ? 'published' : 'hidden')
   } else if (Object.keys(input).length === 0) {
     bad('没有需要更新的内容')
   }

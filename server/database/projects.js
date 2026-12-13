@@ -40,14 +40,18 @@ function toAdmin(row) {
     icon: row.icon,
     sortOrder: row.sort_order,
     isPublic: Boolean(row.is_public),
+    status: row.status || (row.is_public ? 'published' : 'hidden'),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
 }
 
+const STATUS = new Set(['draft', 'published', 'hidden'])
+
 export function listPublicProjects() {
+  // 只展示已发布内容：草稿与隐藏项即使 is_public=1 也不会出现在前台
   return db
-    .prepare('SELECT * FROM projects WHERE is_public = 1 ORDER BY sort_order ASC, id ASC')
+    .prepare("SELECT * FROM projects WHERE status = 'published' AND is_public = 1 ORDER BY sort_order ASC, id ASC")
     .all()
     .map(toPublic)
 }
@@ -66,13 +70,15 @@ export function getProjectById(id) {
 
 const insertProject = db.prepare(`
   INSERT INTO projects
-    (title, description, detail, cover_image, demo_url, github_url, tags, gradient, icon, sort_order, is_public, created_at, updated_at)
+    (title, description, detail, cover_image, demo_url, github_url, tags, gradient, icon, sort_order, is_public, status, created_at, updated_at)
   VALUES
-    (@title, @description, @detail, @coverImage, @demoUrl, @githubUrl, @tags, @gradient, @icon, @sortOrder, @isPublic, @now, @now)
+    (@title, @description, @detail, @coverImage, @demoUrl, @githubUrl, @tags, @gradient, @icon, @sortOrder, @isPublic, @status, @now, @now)
 `)
 
 export function createProject(input) {
   const now = new Date().toISOString()
+  // 兼容旧的 isPublic 调用：未显式传 status 时按 isPublic 推导，避免旧客户端行为突变
+  const status = STATUS.has(input.status) ? input.status : (input.isPublic === false ? 'hidden' : 'published')
   const result = insertProject.run({
     title: input.title,
     description: input.description,
@@ -84,7 +90,8 @@ export function createProject(input) {
     gradient: input.gradient,
     icon: input.icon,
     sortOrder: input.sortOrder,
-    isPublic: input.isPublic ? 1 : 0,
+    isPublic: status === 'published' ? 1 : 0,
+    status,
     now,
   })
   return getProjectById(result.lastInsertRowid)
@@ -115,6 +122,17 @@ export function updateProject(id, input) {
   if ('tags' in input) {
     sets.push('tags = @tags')
     values.tags = JSON.stringify(input.tags)
+  }
+  if ('status' in input && STATUS.has(input.status)) {
+    sets.push('status = @status')
+    values.status = input.status
+    // 同步公开标志，保持旧字段与状态一致（发布=1，其余=0）
+    sets.push('is_public = @isPublic')
+    values.isPublic = input.status === 'published' ? 1 : 0
+  } else if ('isPublic' in input) {
+    // 兼容旧客户端：只传 isPublic 时同步状态，避免公开状态与状态字段不一致
+    sets.push('status = @status')
+    values.status = input.isPublic ? 'published' : 'hidden'
   }
   if (sets.length === 0) return getProjectById(id)
   sets.push('updated_at = @now')

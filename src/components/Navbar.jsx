@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react'
 import { Menu, X, ArrowUpRight } from 'lucide-react'
 import { navItems, profile as fallbackProfile } from '../data/profile'
 import { useApiData } from '../hooks/useApiData'
+import { useSiteSettings } from '../hooks/useSiteSettings'
 
 export default function Navbar() {
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
+  const { basic = {} } = useSiteSettings()
+  const siteName = basic.siteName || profile.name
+  const subtitle = basic.subtitle || profile.englishName
   const [active, setActive] = useState('#home')
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -32,8 +36,12 @@ export default function Navbar() {
     <header className="navbar">
       <div className="container navbar__inner">
         <a className="brand" href="#home" onClick={() => setMenuOpen(false)}>
-          <span className="brand__name">{profile.name}</span>
-          <span className="brand__sub">{profile.englishName}</span>
+          {basic.logo ? (
+            <img className="brand__logo" src={basic.logo} alt={siteName} />
+          ) : (
+            <span className="brand__name">{siteName}</span>
+          )}
+          {subtitle && <span className="brand__sub">{subtitle}</span>}
         </a>
 
         <nav className={`nav ${menuOpen ? 'nav--open' : ''}`} aria-label="主导航">

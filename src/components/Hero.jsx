@@ -2,12 +2,15 @@ import { ArrowRight } from 'lucide-react'
 import { profile as fallbackProfile } from '../data/profile'
 import { heroMedia } from '../data/decor'
 import { useApiData } from '../hooks/useApiData'
+import { useSiteSettings, resolveSocialLinks } from '../hooks/useSiteSettings'
 import SocialLinks from './SocialLinks'
 import WordsPullUp from './WordsPullUp'
 import Reveal from './Reveal'
 
 export default function Hero() {
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
+  const settings = useSiteSettings()
+  const socials = resolveSocialLinks(settings, profile.socials)
 
   return (
     <section className="hero" id="home">
@@ -66,7 +69,7 @@ export default function Hero() {
               </Reveal>
 
               <Reveal delay={820} className="hero__meta">
-                <SocialLinks items={profile.socials} />
+                <SocialLinks items={socials} />
                 <span className="hero__location">{profile.location}</span>
               </Reveal>
             </div>

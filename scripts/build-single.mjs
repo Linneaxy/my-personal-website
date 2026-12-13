@@ -41,6 +41,15 @@ if (fs.existsSync(decorDir)) {
 // 防止 JS 中出现 </script> 提前结束脚本标签
 const safeJs = inlinedJs.replace(/<\/script/gi, '<\\/script')
 
+// SEO meta：把数据库中的网站设置写进静态 HTML head，爬虫无需 JS 也能读取
+try {
+  const { getPublicSettings } = await import('../server/database/settings.js')
+  const { injectMeta } = await import('../server/seo.js')
+  html = injectMeta(html, { headers: {}, path: '/' }, getPublicSettings())
+} catch {
+  // 数据库不可用时保留 index.html 的默认 meta，不影响打包
+}
+
 // 关键：先替换 CSS link，再内联 JS。
 // 因为 JS 代码字符串里本身含有 "<link rel=...>" 文本，若先内联 JS，
 // 后面的 link 替换会把 JS 里的字符串也误替换，破坏脚本导致白屏。

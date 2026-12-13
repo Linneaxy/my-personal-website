@@ -36,6 +36,18 @@ export const adminApi = {
   getAbout: () => request('/api/about'),
   saveAbout: (data) => request('/api/admin/about', json('PUT', data)),
 
+  // About 草稿与发布
+  getAboutAdmin: () => request('/api/admin/about-admin'),
+  saveAboutDraft: (data) => request('/api/admin/about/draft', json('PUT', data)),
+  publishAbout: () => request('/api/admin/about/publish', json('POST', {})),
+  hideAbout: () => request('/api/admin/about/hide', json('POST', {})),
+  unhideAbout: () => request('/api/admin/about/unhide', json('POST', {})),
+
+  // 草稿预览（数据来自需登录的管理接口）
+  previewAbout: () => request('/api/admin/preview/about'),
+  previewProject: (id) => request(`/api/admin/preview/projects/${id}`),
+  previewExperience: (id) => request(`/api/admin/preview/experiences/${id}`),
+
   // 技能
   listAdminSkills: () => request('/api/admin/skills'),
   createCategory: (data) => request('/api/admin/skills/categories', json('POST', data)),
@@ -50,6 +62,10 @@ export const adminApi = {
   createExperience: (data) => request('/api/admin/experiences', json('POST', data)),
   updateExperience: (id, data) => request(`/api/admin/experiences/${id}`, json('PUT', data)),
   deleteExperience: (id) => request(`/api/admin/experiences/${id}`, { method: 'DELETE' }),
+
+  // 网站设置与 SEO
+  getSettings: () => request('/api/admin/settings'),
+  saveSettings: (data) => request('/api/admin/settings', json('PUT', data)),
 
   // 概览统计
   stats: () => request('/api/admin/stats'),

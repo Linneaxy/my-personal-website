@@ -2,7 +2,10 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { HttpError, ok } from '../http.js'
-import { getProfile, updateProfile, getAbout, updateAbout } from '../database/content.js'
+import {
+  getProfile, updateProfile, updateAbout,
+  getPublicAbout, getAboutAdmin, saveAboutDraft, getAboutPreview, publishAbout, hideAbout, publishAboutDirect,
+} from '../database/content.js'
 import {
   listPublicSkills, listAdminSkills, createCategory, getCategoryById, updateCategory, deleteCategory,
   createSkill, getSkillById, updateSkill, deleteSkill,
@@ -15,12 +18,14 @@ import {
   validateProfile, validateAbout, validateCategory, validateSkill, validateExperience, validateId,
 } from '../validation-content.js'
 import { getStats } from '../database/stats.js'
+import { getProjectById } from '../database/projects.js'
 // 说明：Express 5 会自动捕获同步处理器抛出的异常并交给错误中间件，无需 asyncRoute 包裹
 
 // ---------- 公开接口 ----------
 export const publicContentRouter = Router()
 publicContentRouter.get('/profile', (_req, res) => ok(res, getProfile()))
-publicContentRouter.get('/about', (_req, res) => ok(res, getAbout()))
+// 公开 About 只返回已发布状态；草稿与隐藏内容不泄露
+publicContentRouter.get('/about', (_req, res) => ok(res, getPublicAbout()))
 publicContentRouter.get('/skills', (_req, res) => ok(res, listPublicSkills()))
 publicContentRouter.get('/experiences', (_req, res) => ok(res, listPublicExperiences()))
 
@@ -32,6 +37,39 @@ adminContentRouter.get('/stats', (_req, res) => ok(res, getStats()))
 
 adminContentRouter.put('/profile', (req, res) => ok(res, updateProfile(validateProfile(req.body))))
 adminContentRouter.put('/about', (req, res) => ok(res, updateAbout(validateAbout(req.body))))
+
+// About 草稿工作流：保存草稿不碰线上内容，发布才写入正式字段
+adminContentRouter.get('/about-admin', (_req, res) => ok(res, getAboutAdmin()))
+adminContentRouter.put('/about/draft', (req, res) => ok(res, saveAboutDraft(validateAbout(req.body))))
+adminContentRouter.post('/about/publish', (_req, res) => ok(res, publishAbout()))
+adminContentRouter.post('/about/hide', (_req, res) => ok(res, hideAbout()))
+adminContentRouter.post('/about/unhide', (_req, res) => ok(res, publishAboutDirect()))
+
+// 草稿预览数据：Session 鉴权（挂载在此 router，已 use requireAuth）
+// ?preview=1 仅为前端模式标识，真正权限由 Session 决定；禁止缓存 + noindex
+const previewHeaders = (res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate')
+  res.set('X-Robots-Tag', 'noindex, nofollow')
+}
+
+adminContentRouter.get('/preview/about', (_req, res) => {
+  previewHeaders(res)
+  ok(res, getAboutPreview())
+})
+
+// 单条内容预览：管理员可读任意状态（draft/hidden/published），普通访客无此接口权限
+adminContentRouter.get('/preview/projects/:id', (req, res) => {
+  const item = getProjectById(validateId(req.params.id))
+  if (!item) throw new HttpError(404, 'NOT_FOUND', '项目不存在')
+  previewHeaders(res)
+  ok(res, item)
+})
+adminContentRouter.get('/preview/experiences/:id', (req, res) => {
+  const item = getExperienceById(validateId(req.params.id))
+  if (!item) throw new HttpError(404, 'NOT_FOUND', '经历不存在')
+  previewHeaders(res)
+  ok(res, item)
+})
 
 // 技能分类
 adminContentRouter.get('/skills', (_req, res) => ok(res, listAdminSkills()))

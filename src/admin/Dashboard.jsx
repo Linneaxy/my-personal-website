@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, UserRound, Home, FolderOpen, Sparkles, BriefcaseBusiness,
-  Image as ImageIcon, MessageSquare, Settings, LogOut, ExternalLink, Menu, X,
+  Image as ImageIcon, MessageSquare, Settings, Globe2, LogOut, ExternalLink, Menu, X,
 } from 'lucide-react'
 import { adminApi } from './api'
 import Overview from './pages/Overview'
@@ -13,6 +13,7 @@ import ExperiencesPage from './pages/ExperiencesPage'
 import MessagesPage from './pages/MessagesPage'
 import MediaPage from './pages/MediaPage'
 import SettingsPage from './pages/SettingsPage'
+import WebsiteSettingsPage from './pages/WebsiteSettingsPage'
 import { Toast } from './ui'
 
 const NAV = [
@@ -24,13 +25,14 @@ const NAV = [
   { key: 'experiences', label: '经历管理', icon: BriefcaseBusiness, group: '内容管理' },
   { key: 'media', label: '图片素材', icon: ImageIcon, group: '资源' },
   { key: 'messages', label: '留言管理', icon: MessageSquare, group: '资源' },
-  { key: 'settings', label: '系统设置', icon: Settings, group: '系统' },
+  { key: 'website', label: '网站设置', icon: Globe2, group: '系统' },
+  { key: 'settings', label: '备份恢复', icon: Settings, group: '系统' },
 ]
 
 const TITLES = {
   overview: '数据概览 / 内容管理', profile: '内容管理 / 个人资料', about: '内容管理 / 首页内容',
   projects: '内容管理 / 项目卡片', skills: '内容管理 / 技能', experiences: '内容管理 / 经历',
-  media: '资源 / 图片素材', messages: '资源 / 留言', settings: '系统 / 设置',
+  media: '资源 / 图片素材', messages: '资源 / 留言', website: '系统 / 网站设置', settings: '系统 / 备份恢复',
 }
 
 export default function Dashboard({ username, onLogout }) {
@@ -61,6 +63,7 @@ export default function Dashboard({ username, onLogout }) {
       case 'experiences': return <ExperiencesPage />
       case 'media': return <MediaPage />
       case 'messages': return <MessagesPage />
+      case 'website': return <WebsiteSettingsPage />
       case 'settings': return <SettingsPage />
       default: return <Overview onNavigate={navigate} />
     }
