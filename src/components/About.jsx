@@ -1,53 +1,58 @@
-import { Code2, Palette, Users, Quote } from 'lucide-react'
+import { useState } from 'react'
 import { about as fallbackAbout, profile as fallbackProfile } from '../data/profile'
+import { aboutDecor } from '../data/decor'
 import { useApiData } from '../hooks/useApiData'
 import Reveal from './Reveal'
 import SectionHeading from './SectionHeading'
 
-const iconMap = { Code2, Palette, Users }
-
 export default function About() {
   const { data: about } = useApiData('/api/about', fallbackAbout)
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
+  const [imageOk, setImageOk] = useState(true)
+  const paragraphs = about.paragraphs ?? []
+  const highlights = about.highlights ?? []
+  const hasImage = Boolean(aboutDecor?.path) && imageOk
+
   return (
     <section className="section section--about" id="about">
       <div className="container">
-        <SectionHeading
-          eyebrow={about.eyebrow}
-          title={about.title}
-          description="一点点技术，一点点审美，以及对交付质量的坚持。"
-        />
+        <SectionHeading eyebrow={about.eyebrow} title={about.title} />
 
-        <div className="about__grid">
+        <div className={`about__grid${hasImage ? '' : ' about__grid--wide'}`}>
           <Reveal className="about__text">
-            {about.paragraphs.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
+            {paragraphs[0] && <p className="about__lead">{paragraphs[0]}</p>}
+            {paragraphs.slice(1).map((paragraph, index) => (
+              <div className="about__paragraphs" key={index}>
+                <p>{paragraph}</p>
+              </div>
             ))}
-            <div className="about__quote">
-              <Quote size={22} aria-hidden="true" />
-              <p>把复杂留给自己，把简单交给用户。</p>
+            <div className="about__notes">
+              {highlights.map((item) => (
+                <div className="about__note" key={item.title}>
+                  <strong>{item.title}</strong>
+                  <span>{item.desc}</span>
+                </div>
+              ))}
             </div>
             <div className="about__facts">
               <span><strong>现居</strong> {profile.location}</span>
-              <span><strong>经验</strong> {profile.years} 年前端开发</span>
               <span><strong>状态</strong> {profile.availability}</span>
             </div>
           </Reveal>
 
-          <div className="about__cards">
-            {about.highlights.map(({ icon, title, desc }, index) => {
-              const Icon = iconMap[icon] ?? Code2
-              return (
-                <Reveal className="about-card" key={title} delay={index * 100}>
-                  <span className="about-card__icon"><Icon size={20} aria-hidden="true" /></span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{desc}</p>
-                  </div>
-                </Reveal>
-              )
-            })}
-          </div>
+          {hasImage && (
+            <Reveal className="about__visual" delay={120}>
+              <div className="about__media">
+                <img
+                  className="about__img"
+                  src={aboutDecor.path}
+                  alt={aboutDecor.alt}
+                  loading="lazy"
+                  onError={() => setImageOk(false)}
+                />
+              </div>
+            </Reveal>
+          )}
         </div>
       </div>
     </section>

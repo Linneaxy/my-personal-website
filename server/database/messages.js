@@ -27,6 +27,31 @@ function toAdmin(row) {
   }
 }
 
+/**
+ * 查重 + 插入放在同一个 SQLite 事务中，保证并发请求不会同时通过查重后各自写入。
+ * SQLite 的写事务天然串行，事务内先查后插具有原子性。
+ * 返回 { duplicate: true } 表示命中重复，未写入。
+ */
+const createChecked = db.transaction((input, ip, withinMs) => {
+  const hash = hashIp(ip)
+  if (hash) {
+    const since = new Date(Date.now() - withinMs).toISOString()
+    const rows = db.prepare('SELECT content FROM messages WHERE ip_hash = ? AND created_at >= ?').all(hash, since)
+    const digest = contentDigest(input.content)
+    if (rows.some((row) => contentDigest(row.content) === digest)) return { duplicate: true }
+  }
+  const now = new Date().toISOString()
+  const r = db.prepare(`INSERT INTO messages (name, email, content, is_read, ip_hash, created_at)
+    VALUES (@name, @email, @content, 0, @ipHash, @now)`).run({
+    name: input.name, email: input.email, content: input.content, ipHash: hash, now,
+  })
+  return { duplicate: false, id: r.lastInsertRowid, createdAt: now }
+})
+
+export function createMessageChecked(input, ip, withinMs = 5 * 60 * 1000) {
+  return createChecked(input, ip, withinMs)
+}
+
 export function createMessage(input, ip) {
   const now = new Date().toISOString()
   const r = db.prepare(`INSERT INTO messages (name, email, content, is_read, ip_hash, created_at)

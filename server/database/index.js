@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import config from '../config.js'
-import { projects as seedProjects } from '../../src/data/profile.js'
+import { seedProjects } from './seed-projects.js'
 import { runMigrations } from './migrate.js'
 
 const dataDir = config.dataDir

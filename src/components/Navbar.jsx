@@ -5,13 +5,11 @@ import { useApiData } from '../hooks/useApiData'
 
 export default function Navbar() {
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
-  const [scrolled, setScrolled] = useState(false)
   const [active, setActive] = useState('#home')
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 24)
       const probe = window.scrollY + 140
       let current = '#home'
       navItems.forEach(({ href }) => {
@@ -27,20 +25,15 @@ export default function Navbar() {
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : ''
-    return () => {
-      document.body.style.overflow = ''
-    }
+    return () => { document.body.style.overflow = '' }
   }, [menuOpen])
 
   return (
-    <header className={`navbar ${scrolled ? 'navbar--scrolled' : ''}`}>
+    <header className="navbar">
       <div className="container navbar__inner">
         <a className="brand" href="#home" onClick={() => setMenuOpen(false)}>
-          <span className="brand__mark">{profile.initials}</span>
-          <span className="brand__text">
-            <strong>{profile.name}</strong>
-            <small>{profile.englishName}</small>
-          </span>
+          <span className="brand__name">{profile.name}</span>
+          <span className="brand__sub">{profile.englishName}</span>
         </a>
 
         <nav className={`nav ${menuOpen ? 'nav--open' : ''}`} aria-label="主导航">
@@ -54,8 +47,8 @@ export default function Navbar() {
               {label}
             </a>
           ))}
-          <a className="btn btn--sm btn--primary nav__cta" href="#contact" onClick={() => setMenuOpen(false)}>
-            聊聊合作 <ArrowUpRight size={15} aria-hidden="true" />
+          <a className="btn btn--primary btn--sm nav__cta" href="#contact" onClick={() => setMenuOpen(false)}>
+            聊聊合作 <ArrowUpRight size={14} aria-hidden="true" />
           </a>
         </nav>
 

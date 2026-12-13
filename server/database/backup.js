@@ -24,9 +24,34 @@ const LEGACY_DB_RE = /^backup-[a-zA-Z0-9-]+\.db$/
 const FULL_RE = /^backup-full-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/
 const IMAGE_RE = /^[a-f0-9-]+\.(jpg|jpeg|png|gif|webp)$/i
 const INDEX_FILE = 'backup-index.json'
+const RESTORE_STATE_FILE = 'restore-state.json'
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')
 const indexPath = () => path.join(config.backupDir, INDEX_FILE)
+const restoreStatePath = () => path.join(config.backupDir, RESTORE_STATE_FILE)
+
+/**
+ * 恢复状态机：每次恢复都会写入状态文件，记录 safety 快照、原图片目录、暂存目录。
+ * 服务启动时若检测到未完成状态（staged/running），按阶段判断是否需要回滚，
+ * 避免强制退出后留下“数据库是新的、图片是旧的”半完成状态。
+ */
+function readRestoreState() {
+  try {
+    const data = JSON.parse(fs.readFileSync(restoreStatePath(), 'utf8'))
+    if (data?.version === 1 && data.status) return data
+  } catch { /* 状态文件不存在或损坏时按“无任务”处理，但保留原文件供人工排查 */ }
+  return null
+}
+
+function writeRestoreState(state) {
+  const temp = path.join(config.backupDir, `.restore-state-${randomUUID()}.tmp`)
+  fs.writeFileSync(temp, JSON.stringify({ version: 1, ...state }, null, 2))
+  fs.renameSync(temp, restoreStatePath())
+}
+
+function clearRestoreState() {
+  try { fs.unlinkSync(restoreStatePath()) } catch { /* 已不存在 */ }
+}
 
 function readIndex() {
   try {
@@ -162,7 +187,12 @@ function checkFinalConsistency() {
   }
 }
 
-/** 从指定快照覆盖主库；外键开关必须在事务外执行 */
+/**
+ * 从指定快照覆盖主库：只负责事务替换，外键开关必须在事务外执行。
+ * 事务一旦提交，主库即视为“已修改”；调用方据此决定是否需要回滚。
+ * 注意：这里刻意不做事后检查——把“是否提交”与“检查是否通过”解耦，
+ * 避免事务已提交但检查失败时调用方误判为未修改而跳过回滚。
+ */
 function applyDatabaseFrom(sourcePath) {
   validateDatabaseFile(sourcePath)
   db.exec(`ATTACH DATABASE '${sourcePath.replace(/'/g, "''")}' AS restore_src`)
@@ -197,6 +227,10 @@ function applyDatabaseFrom(sourcePath) {
   } finally {
     db.exec('DETACH DATABASE restore_src')
   }
+}
+
+/** 恢复后数据库自检；独立于事务提交，失败时调用方必须回滚 */
+function validateRestoredDatabase() {
   if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('恢复后数据库完整性检查失败')
   if (db.pragma('foreign_key_check').length) throw new Error('恢复后外键检查失败')
   for (const table of AUTOINC) {
@@ -216,16 +250,34 @@ function pruneSafety() {
   }
 }
 
-/** 清理进程异常退出时残留的临时目录（超过 24 小时） */
+/**
+ * 清理进程异常退出时残留的临时目录（超过 24 小时）。
+ * 注意：只有当没有“未完成恢复任务”时才清理 .restore-* 与 uploads.old-*，
+ * 因为这些可能是异常退出后等待启动时回滚的现场，不能当作普通垃圾删除。
+ */
 function cleanupTemp() {
   const now = Date.now()
+  const state = readRestoreState()
+  const hasPendingRestore = state && (state.status === 'staged' || state.status === 'running')
   for (const name of fs.readdirSync(config.backupDir)) {
     if (!/^\.(staging|restore)-/.test(name)) continue
+    if (hasPendingRestore && /^\.restore-/.test(name)) continue // 恢复现场保留
     const full = path.join(config.backupDir, name)
     if (now - fs.statSync(full).mtimeMs > 24 * 3600 * 1000) {
       fs.rmSync(full, { recursive: true, force: true })
     }
   }
+  if (hasPendingRestore) return
+  // 无未完成任务时，清理孤立的 uploads.old-*（超过 24 小时）
+  try {
+    for (const name of fs.readdirSync(config.dataDir)) {
+      if (!/^uploads\.old-/.test(name)) continue
+      const full = path.join(config.dataDir, name)
+      if (now - fs.statSync(full).mtimeMs > 24 * 3600 * 1000) {
+        fs.rmSync(full, { recursive: true, force: true })
+      }
+    }
+  } catch { /* dataDir 尚未建立时忽略 */ }
 }
 
 async function createSafetyBackup(tag) {
@@ -375,8 +427,14 @@ export function restoreBackup(filename) {
     if (!info) throw new Error('备份不存在或文件名不合法')
     const safetyDir = await createSafetyBackup('before-restore')
     const staging = path.join(config.backupDir, `.restore-${randomUUID()}`)
+    const state = {
+      status: 'staged', target: info.filename, type: info.type,
+      safetyBackup: path.basename(safetyDir), startedAt: new Date().toISOString(),
+      staging: path.basename(staging), oldUploads: null, stage: 'staged',
+    }
+    writeRestoreState(state) // 状态 1：安全快照已就绪
     let oldUploads = null
-    let dbApplied = false
+    let dbCommitted = false   // 数据库事务是否已提交（提交后任何失败都必须回滚数据库）
     let picturesSwapped = false
     const index = readIndex()
 
@@ -394,17 +452,28 @@ export function restoreBackup(filename) {
       }
 
       applyDatabaseFrom(dbSource)
-      dbApplied = true
+      dbCommitted = true // 事务已提交，从这一刻起任何失败都要回滚数据库
+      state.stage = 'db-applied'
+      state.status = 'running'
+      writeRestoreState(state) // 状态 2：数据库已替换
 
       if (info.type === 'full') {
         oldUploads = path.join(config.dataDir, `uploads.old-${randomUUID()}`)
         fs.renameSync(config.uploadDir, oldUploads)
+        state.oldUploads = path.basename(oldUploads)
+        state.stage = 'uploads-moved'
+        writeRestoreState(state) // 状态 3：原图片已挪走
         try {
           fs.renameSync(path.join(staging, 'uploads'), config.uploadDir)
           picturesSwapped = true
+          state.stage = 'uploads-swapped'
+          writeRestoreState(state) // 状态 4：新图片已就位
         } catch (err) {
           fs.renameSync(oldUploads, config.uploadDir)
           oldUploads = null
+          state.oldUploads = null
+          state.stage = 'db-applied'
+          writeRestoreState(state)
           throw err
         }
       }
@@ -417,32 +486,52 @@ export function restoreBackup(filename) {
       meta.restoredAt = new Date().toISOString()
       index.items[info.filename] = meta
       writeIndex(index)
+      clearRestoreState() // 终态：清除状态文件
 
       return { restored: true, filename: info.filename, type: info.type, safetyBackup: path.basename(safetyDir) }
     } catch (err) {
       let rollbackError = null
-      if (picturesSwapped) {
+      const safeUploads = path.join(safetyDir, 'uploads')
+      // 图片回滚：优先用仍保留的原目录（原子 rename 恢复），否则从 safety 快照复制
+      if (picturesSwapped || (oldUploads && fs.existsSync(oldUploads))) {
         try {
-          fs.rmSync(config.uploadDir, { recursive: true, force: true })
+          if (fs.existsSync(config.uploadDir)) fs.rmSync(config.uploadDir, { recursive: true, force: true })
           if (oldUploads && fs.existsSync(oldUploads)) fs.renameSync(oldUploads, config.uploadDir)
-          else copyDir(path.join(safetyDir, 'uploads'), config.uploadDir)
+          else if (fs.existsSync(safeUploads)) copyDir(safeUploads, config.uploadDir)
+          else throw new Error('安全备份中缺少图片目录')
           oldUploads = null
           picturesSwapped = false
         } catch (e) { rollbackError = e }
-      } else if (oldUploads && fs.existsSync(oldUploads)) {
-        try {
-          fs.renameSync(oldUploads, config.uploadDir)
-          oldUploads = null
-        } catch (e) { rollbackError = e }
       }
-      if (dbApplied) {
+      // 数据库回滚：只要事务提交过就必须恢复，不依赖 applyDatabaseFrom 是否“整体成功”
+      if (dbCommitted) {
         try { applyDatabaseFrom(path.join(safetyDir, 'database.db')) } catch (e) { rollbackError ||= e }
+      }
+      // 回滚后复检：确保数据库完整、外键有效；若仍不一致，明确标记回滚失败
+      if (dbCommitted) {
+        try { validateRestoredDatabase() } catch (e) { rollbackError ||= e }
+      }
+
+      // 若回滚失败，保留 safety 快照与现场文件，状态标记为 rollback-failed，绝不自动删除
+      if (rollbackError) {
+        state.status = 'rollback-failed'
+        state.stage = 'rolled-back-with-error'
+        state.error = err.message
+        state.rollbackError = rollbackError.message
+        state.finishedAt = new Date().toISOString()
+        writeRestoreState(state)
+      } else {
+        state.status = 'failed'
+        state.stage = 'rolled-back'
+        state.error = err.message
+        state.finishedAt = new Date().toISOString()
+        writeRestoreState(state)
       }
       try {
         const meta = index.items[info.filename] || { type: info.type }
         meta.restores = Array.isArray(meta.restores) ? meta.restores : []
-        meta.restores.push({ at: new Date().toISOString(), status: 'failed', error: err.message })
-        meta.restoreStatus = 'failed'
+        meta.restores.push({ at: new Date().toISOString(), status: rollbackError ? 'rollback-failed' : 'failed', error: err.message })
+        meta.restoreStatus = rollbackError ? 'rollback-failed' : 'failed'
         meta.restoredAt = new Date().toISOString()
         index.items[info.filename] = meta
         writeIndex(index)
@@ -450,10 +539,67 @@ export function restoreBackup(filename) {
       if (oldUploads && fs.existsSync(oldUploads)) {
         err.message += `；原图片目录已保留在 ${oldUploads}，可从 safety 备份中恢复`
       }
-      if (rollbackError) err.message += `；回滚失败：${rollbackError.message}`
+      if (rollbackError) err.message += `；回滚失败：${rollbackError.message}；安全备份与现场已保留，请人工处理`
       throw err
     } finally {
-      if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true })
+      // 仅当没有未解决现场时才删除暂存目录；rollback-failed 时保留现场供排查/启动恢复
+      if (!readRestoreState()?.status?.includes('rollback')) {
+        if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true })
+      }
     }
   })
+}
+
+/**
+ * 服务启动时调用：检测并恢复上一次被强制中断的恢复任务。
+ * 根据状态里的 stage 判断已完成到哪一步，只回滚确实动过的部分；
+ * 若现场文件缺失或无法判断，保留所有相关文件并记录日志，不自动删除。
+ */
+export function recoverInterruptedRestore() {
+  const state = readRestoreState()
+  if (!state || (state.status !== 'staged' && state.status !== 'running')) return null
+
+  const safetyDir = path.join(config.backupDir, state.safetyBackup || '')
+  const safetyDb = path.join(safetyDir, 'database.db')
+  const logs = []
+
+  // 校验安全快照是否可用；缺失则不能安全回滚，保留现场等待人工处理
+  try {
+    if (!state.safetyBackup || !fs.existsSync(safetyDb)) throw new Error('安全备份缺失')
+    validateDatabaseFile(safetyDb)
+  } catch (err) {
+    console.error(`[restore] 检测到未完成的恢复任务，但安全备份不可用，已保留现场等待人工处理：${err.message}`)
+    return { recovered: false, reason: 'safety-backup-unavailable', state }
+  }
+
+  try {
+    // 阶段 db-applied / uploads-moved / uploads-swapped 都可能已经改动了数据库
+    if (['db-applied', 'uploads-moved', 'uploads-swapped'].includes(state.stage)) {
+      applyDatabaseFrom(safetyDb)
+      logs.push('数据库已回滚到恢复前状态')
+    }
+    // 图片回滚：uploads-moved（原图挪走）或 uploads-swapped（新图就位）
+    if (['uploads-moved', 'uploads-swapped'].includes(state.stage)) {
+      const oldUploads = state.oldUploads ? path.join(config.dataDir, state.oldUploads) : null
+      if (fs.existsSync(config.uploadDir)) fs.rmSync(config.uploadDir, { recursive: true, force: true })
+      if (oldUploads && fs.existsSync(oldUploads)) {
+        fs.renameSync(oldUploads, config.uploadDir)
+        logs.push('图片已从 uploads.old 恢复')
+      } else if (fs.existsSync(path.join(safetyDir, 'uploads'))) {
+        copyDir(path.join(safetyDir, 'uploads'), config.uploadDir)
+        logs.push('图片已从 safety 快照恢复')
+      } else {
+        throw new Error('原图片目录与安全快照均缺失，无法恢复图片')
+      }
+    }
+    // 回滚后自检
+    validateRestoredDatabase()
+    logs.push('回滚后数据库完整性与外键检查通过')
+    clearRestoreState()
+    console.log(`[restore] 已自动恢复上次中断的备份恢复任务：${logs.join('；')}`)
+    return { recovered: true, logs, state }
+  } catch (err) {
+    console.error(`[restore] 自动恢复中断任务失败：${err.message}；已保留现场等待人工处理`)
+    return { recovered: false, reason: err.message, state }
+  }
 }

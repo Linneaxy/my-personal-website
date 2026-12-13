@@ -23,8 +23,23 @@ const css = fs.readFileSync(path.join(assets, cssFile), 'utf8')
 const favicon = fs.readFileSync(path.join(dist, 'favicon.svg'), 'utf8')
 const faviconUri = `data:image/svg+xml;base64,${Buffer.from(favicon).toString('base64')}`
 
+// 装饰图片内联为 data URI：public/images/decor 下的图片在构建时复制到 dist，
+// 这里把 JS 中的 /images/decor/*.jpg 路径替换为内嵌 base64，保证单文件离线可见。
+let inlinedJs = js
+const decorDir = path.join(dist, 'images', 'decor')
+if (fs.existsSync(decorDir)) {
+  for (const file of fs.readdirSync(decorDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f))) {
+    const buf = fs.readFileSync(path.join(decorDir, file))
+    const mime = file.toLowerCase().endsWith('.png') ? 'image/png'
+      : file.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+    const uri = `data:${mime};base64,${buf.toString('base64')}`
+    const needle = `/images/decor/${file}`
+    inlinedJs = inlinedJs.split(needle).join(uri)
+  }
+}
+
 // 防止 JS 中出现 </script> 提前结束脚本标签
-const safeJs = js.replace(/<\/script/gi, '<\\/script')
+const safeJs = inlinedJs.replace(/<\/script/gi, '<\\/script')
 
 // 关键：先替换 CSS link，再内联 JS。
 // 因为 JS 代码字符串里本身含有 "<link rel=...>" 文本，若先内联 JS，

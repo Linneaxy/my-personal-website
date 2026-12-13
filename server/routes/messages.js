@@ -5,7 +5,7 @@ import { requireAuth } from '../middleware/auth.js'
 import { HttpError, ok, created } from '../http.js'
 import { validateMessage, validateId } from '../validation-content.js'
 import {
-  createMessage, listMessages, setRead, deleteMessage, getMessageById, isDuplicateMessage,
+  createMessageChecked, listMessages, setRead, deleteMessage, getMessageById,
 } from '../database/messages.js'
 
 export const publicMessagesRouter = Router()
@@ -26,11 +26,12 @@ publicMessagesRouter.post('/', messageLimiter, (req, res) => {
     return created(res, { id: 0, accepted: true })
   }
   const ip = req.ip || req.socket?.remoteAddress || ''
-  // 短时间内同一 IP 重复提交相同内容视为滥用
-  if (isDuplicateMessage(ip, input.content)) {
+  // 查重与写入在同一事务内完成，避免并发重复写入
+  const result = createMessageChecked(input, ip)
+  if (result.duplicate) {
     throw new HttpError(429, 'DUPLICATE_MESSAGE', '相同留言内容提交过于频繁，请稍后再试')
   }
-  return created(res, createMessage(input, ip))
+  return created(res, { id: result.id, createdAt: result.createdAt })
 })
 
 export const adminMessagesRouter = Router()

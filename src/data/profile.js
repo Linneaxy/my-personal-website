@@ -18,6 +18,7 @@ export const profile = {
   email: 'hello@example.com', // 示例占位邮箱，请替换
   availability: '专注学业与项目实践',
   years: '2+',
+  avatar: '', // 个人照片地址，可在后台「资料」中填写；留空则显示干净占位
   socials: [
     { label: 'GitHub', icon: 'GitBranch', url: 'https://github.com' },
     { label: '掘金', icon: 'BookOpen', url: 'https://juejin.cn' },
@@ -91,48 +92,12 @@ export const skills = [
   },
 ]
 
-export const projects = [
-  {
-    title: '个人博客网站',
-    description:
-      '示例项目：用 HTML、CSS 与 JavaScript 搭建的个人主页，支持文章列表与响应式布局，用于练习前端基础。',
-    tags: ['HTML', 'CSS', 'JavaScript'],
-    gradient: 'violet',
-    icon: 'Blocks',
-    github: 'https://github.com', // 示例占位
-    demo: 'https://example.com', // 示例占位
-  },
-  {
-    title: '图书管理系统',
-    description:
-      '示例项目：课程设计练习，实现图书录入、查询、借阅与归还等基本功能，练习数据库与程序设计。',
-    tags: ['Python', 'MySQL', '课程设计'],
-    gradient: 'cyan',
-    icon: 'PenTool',
-    github: 'https://github.com', // 示例占位
-    demo: 'https://example.com', // 示例占位
-  },
-  {
-    title: '数据可视化小工具',
-    description:
-      '示例项目：把课程作业中的数据集做成简单图表页面，练习数据读取与前端展示。',
-    tags: ['Python', 'ECharts', '练习项目'],
-    gradient: 'amber',
-    icon: 'ChartNoAxesCombined',
-    github: 'https://github.com', // 示例占位
-    demo: 'https://example.com', // 示例占位
-  },
-  {
-    title: '记事本 App',
-    description:
-      '示例项目：一个轻量的待办与笔记小应用，练习界面交互与本地数据存储。',
-    tags: ['JavaScript', 'LocalStorage', '练习项目'],
-    gradient: 'rose',
-    icon: 'Camera',
-    github: 'https://github.com', // 示例占位
-    demo: 'https://example.com', // 示例占位
-  },
-]
+/**
+ * 项目兜底数据：保持为空，不编造任何示例项目。
+ * 前台只在后台存在公开项目时展示项目墙；否则展示 Learning & Exploration。
+ * 真实项目由 SQLite 数据库通过 /api/projects 提供，后台新增并设为公开后自动同步。
+ */
+export const projects = []
 
 export const experience = [
   {
@@ -155,7 +120,7 @@ export const navItems = [
   { label: '首页', href: '#home' },
   { label: '关于', href: '#about' },
   { label: '技能', href: '#skills' },
-  { label: '作品', href: '#projects' },
+  { label: '探索', href: '#projects' },
   { label: '经历', href: '#experience' },
   { label: '联系', href: '#contact' },
 ]

@@ -15,6 +15,7 @@ import { publicMessagesRouter, adminMessagesRouter } from './routes/messages.js'
 import { publicUploadsRouter, adminMediaRouter } from './routes/media.js'
 import backupRouter from './routes/backup.js'
 import './database/index.js'
+import { recoverInterruptedRestore } from './database/backup.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const distDir = path.join(here, '..', 'dist')
@@ -94,6 +95,8 @@ app.use((err, _req, res, _next) => {
 })
 
 app.listen(config.port, () => {
+  // 启动时检查上次被强制中断的备份恢复任务，按状态回滚到操作前状态
+  recoverInterruptedRestore()
   console.log(`[server] 已启动：http://localhost:${config.port}`)
   console.log('[server] Session 已持久化到 server/data/sessions.db')
   if (config.generatedCredentials) {
