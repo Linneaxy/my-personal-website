@@ -21,5 +21,6 @@ pause
 exit /b 1
 
 :server_ready
-echo Server is ready. Opening admin page...
+echo Server is ready. Opening frontend and admin pages...
+start "" http://localhost:5173/
 start "" http://localhost:5173/admin

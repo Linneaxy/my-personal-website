@@ -18,6 +18,7 @@ import { getProfile, getAbout } from '../server/database/content.js'
 import { listPublicSkills } from '../server/database/skills.js'
 import { listPublicExperiences } from '../server/database/experiences.js'
 import { listPublicProjects } from '../server/database/projects.js'
+import { listPublicNotes } from '../server/database/notes.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dataFile = path.join(root, 'src', 'data', 'profile.js')
@@ -80,12 +81,25 @@ const experience = listPublicExperiences().map((ex) => ({
   tags: ex.tags,
 }))
 
+// 静态快照没有后台接口：把已发布笔记（含正文）写入兜底数据，供 NotesArchive 在 file:// 下展示
+const notes = listPublicNotes().map((note) => ({
+  id: note.id,
+  title: note.title,
+  slug: note.slug,
+  summary: note.summary ?? '',
+  content: note.content ?? '',
+  category: note.category ?? '',
+  tags: note.tags ?? [],
+  publishedAt: note.publishedAt ?? '',
+}))
+
 const navItems = [
   { label: '首页', href: '#home' },
   { label: '关于', href: '#about' },
   { label: '技能', href: '#skills' },
   { label: '探索', href: '#projects' },
   { label: '经历', href: '#experience' },
+  { label: '学习笔记', href: '/notes' },
   { label: '联系', href: '#contact' },
 ]
 
@@ -102,6 +116,8 @@ export const skills = ${JSON.stringify(skills, null, 2)}
 export const projects = ${JSON.stringify(projects, null, 2)}
 
 export const experience = ${JSON.stringify(experience, null, 2)}
+
+export const notes = ${JSON.stringify(notes, null, 2)}
 
 export const navItems = ${JSON.stringify(navItems, null, 2)}
 
@@ -126,7 +142,7 @@ function run(command, args) {
 
 try {
   fs.writeFileSync(dataFile, generated, 'utf8')
-  console.log(`已从数据库同步：项目 ${projects.length} 个，技能分类 ${skills.length} 组，经历 ${experience.length} 段，邮箱 ${profile.email}`)
+  console.log(`已从数据库同步：项目 ${projects.length} 个，技能分类 ${skills.length} 组，经历 ${experience.length} 段，笔记 ${notes.length} 篇，邮箱 ${profile.email}`)
   run('npm', ['run', 'build'])
   run(process.execPath, [path.join(root, 'scripts', 'build-single.mjs')])
   console.log('静态快照已重新生成')

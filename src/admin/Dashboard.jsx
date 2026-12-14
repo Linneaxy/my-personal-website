@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  LayoutDashboard, UserRound, Home, FolderOpen, Sparkles, BriefcaseBusiness,
+  LayoutDashboard, UserRound, Home, FolderOpen, Sparkles, BriefcaseBusiness, BookOpenText,
   Image as ImageIcon, MessageSquare, Settings, Globe2, LogOut, ExternalLink, Menu, X,
 } from 'lucide-react'
 import { adminApi } from './api'
@@ -10,6 +10,7 @@ import AboutPage from './pages/AboutPage'
 import ProjectsPage from './pages/ProjectsPage'
 import SkillsPage from './pages/SkillsPage'
 import ExperiencesPage from './pages/ExperiencesPage'
+import NotesPage from './pages/NotesPage'
 import MessagesPage from './pages/MessagesPage'
 import MediaPage from './pages/MediaPage'
 import SettingsPage from './pages/SettingsPage'
@@ -23,6 +24,7 @@ const NAV = [
   { key: 'projects', label: '项目管理', icon: FolderOpen, group: '内容管理' },
   { key: 'skills', label: '技能管理', icon: Sparkles, group: '内容管理' },
   { key: 'experiences', label: '经历管理', icon: BriefcaseBusiness, group: '内容管理' },
+  { key: 'notes', label: '学习笔记', icon: BookOpenText, group: '内容管理' },
   { key: 'media', label: '图片素材', icon: ImageIcon, group: '资源' },
   { key: 'messages', label: '留言管理', icon: MessageSquare, group: '资源' },
   { key: 'website', label: '网站设置', icon: Globe2, group: '系统' },
@@ -32,6 +34,7 @@ const NAV = [
 const TITLES = {
   overview: '数据概览 / 内容管理', profile: '内容管理 / 个人资料', about: '内容管理 / 首页内容',
   projects: '内容管理 / 项目卡片', skills: '内容管理 / 技能', experiences: '内容管理 / 经历',
+  notes: '内容管理 / 学习笔记',
   media: '资源 / 图片素材', messages: '资源 / 留言', website: '系统 / 网站设置', settings: '系统 / 备份恢复',
 }
 
@@ -61,6 +64,7 @@ export default function Dashboard({ username, onLogout }) {
       case 'projects': return <ProjectsPage />
       case 'skills': return <SkillsPage />
       case 'experiences': return <ExperiencesPage />
+      case 'notes': return <NotesPage />
       case 'media': return <MediaPage />
       case 'messages': return <MessagesPage />
       case 'website': return <WebsiteSettingsPage />

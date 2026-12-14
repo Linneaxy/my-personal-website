@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolveHeroTitle } from '../src/data/profile.js'
 import { resolveApiData } from '../src/hooks/useApiData.js'
 import { normalizeAboutContent } from '../src/data/aboutContent.js'
+import { validateAbout } from '../server/validation-content.js'
 
 // ---- Hero 字段兼容：API 用 heroTitleTop/heroAccent，本地兜底用 heroTitle[] ----
 
@@ -162,4 +163,32 @@ test('About 权限：正式页保留 hidden 隐藏逻辑，草稿预览保留管
 test('静态快照：导出的 about 数据包含 description 字段', () => {
   const snapshot = readSource('../scripts/build-snapshot.mjs')
   assert.match(snapshot, /description: a\.description \?\? ''/)
+})
+
+// ---- About 保存：编辑器空行不应导致整次保存失败 ----
+
+test('About 保存：空段落与空亮点被忽略，有效内容保留', () => {
+  const result = validateAbout({
+    eyebrow: '关于我', title: '标题', description: '说明',
+    paragraphs: ['有效段落', '', '   '],
+    highlights: [
+      { icon: 'Code2', title: '', desc: '' },
+      { icon: 'Palette', title: '亮点', desc: '描述' },
+    ],
+  })
+  assert.deepEqual(result.paragraphs, ['有效段落'])
+  assert.deepEqual(result.highlights, [{ icon: 'Palette', title: '亮点', desc: '描述' }])
+})
+
+test('About 保存：全空内容不会报错，但超限内容仍被拒绝', () => {
+  assert.deepEqual(validateAbout({ paragraphs: [''], highlights: [{ title: '', desc: '' }] }), {
+    paragraphs: [], highlights: [],
+  })
+  assert.throws(() => validateAbout({ paragraphs: Array(21).fill('段落') }), /最多 20 项/)
+})
+
+test('About 保存：后台编辑器提交前清理空行', () => {
+  const page = readSource('../src/admin/pages/AboutPage.jsx')
+  assert.match(page, /const cleanForm = \(\) =>/, '应有统一的提交清理函数')
+  assert.match(page, /saveAboutDraft\(cleanForm\(\)\)/)
 })

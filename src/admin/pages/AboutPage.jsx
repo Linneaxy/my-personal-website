@@ -34,6 +34,12 @@ export default function AboutPage() {
     return () => clearTimeout(t)
   }, [toast])
 
+  // 提交前清理编辑器里的空行，避免后端严格校验导致整次保存失败
+  const cleanForm = () => ({
+    ...form,
+    paragraphs: (form.paragraphs || []).map((p) => (typeof p === 'string' ? p.trim() : p)).filter(Boolean),
+    highlights: (form.highlights || []).filter((h) => h && (String(h.title || '').trim() || String(h.desc || '').trim())),
+  })
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const setAt = (key, index, field, value) => {
     const next = [...form[key]]
@@ -46,7 +52,7 @@ export default function AboutPage() {
     if (e) e.preventDefault()
     setSaving(true); setFormError('')
     try {
-      await adminApi.saveAboutDraft(form)
+      await adminApi.saveAboutDraft(cleanForm())
       setHasDraft(true)
       setToast({ type: 'success', message: '草稿已保存，线上内容不变，前台不可见' })
     } catch (err) { setFormError(err.message) } finally { setSaving(false) }
@@ -55,7 +61,7 @@ export default function AboutPage() {
     setSaving(true); setFormError('')
     try {
       // 发布前先把当前表单存为草稿，确保发布的是用户看到的内容
-      await adminApi.saveAboutDraft(form)
+      await adminApi.saveAboutDraft(cleanForm())
       const data = await adminApi.publishAbout()
       setStatus('published'); setHasDraft(false)
       setForm({ eyebrow: data.eyebrow, title: data.title, description: data.description, paragraphs: data.paragraphs, highlights: data.highlights })

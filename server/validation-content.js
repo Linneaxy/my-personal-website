@@ -82,9 +82,20 @@ export function validateAbout(payload) {
   }
   const desc = text(payload.description, 'description', 500)
   if (desc !== undefined) out.description = desc
-  if ('paragraphs' in payload) out.paragraphs = list(payload.paragraphs, '介绍段落', { max: 20, itemMax: 3000 })
-  if ('highlights' in payload) out.highlights = list(payload.highlights, '个人亮点', { max: 12, itemMax: 500, requiredKeys: ['title', 'desc'] })
-    .map((h) => ({ icon: h.icon || 'Code2', title: h.title, desc: h.desc }))
+  // 编辑器的「添加段落 / 添加亮点」会插入空行，校验前先剔除，避免整次保存失败
+  if ('paragraphs' in payload) {
+    const items = Array.isArray(payload.paragraphs)
+      ? payload.paragraphs.filter((p) => typeof p !== 'string' || p.trim())
+      : payload.paragraphs
+    out.paragraphs = list(items, '介绍段落', { max: 20, itemMax: 3000 })
+  }
+  if ('highlights' in payload) {
+    const items = Array.isArray(payload.highlights)
+      ? payload.highlights.filter((h) => h && typeof h === 'object' && (String(h.title || '').trim() || String(h.desc || '').trim()))
+      : payload.highlights
+    out.highlights = list(items, '个人亮点', { max: 12, itemMax: 500 })
+      .map((h) => ({ icon: h.icon || 'Code2', title: h.title || '', desc: h.desc || '' }))
+  }
   return out
 }
 

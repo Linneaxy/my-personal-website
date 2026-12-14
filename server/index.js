@@ -15,7 +15,8 @@ import { publicMessagesRouter, adminMessagesRouter } from './routes/messages.js'
 import { publicUploadsRouter, adminMediaRouter } from './routes/media.js'
 import backupRouter from './routes/backup.js'
 import { publicSettingsRouter, adminSettingsRouter } from './routes/settings.js'
-import { injectMeta } from './seo.js'
+import { publicNotesRouter, adminNotesRouter } from './routes/notes.js'
+import { injectMeta, shouldNoIndex } from './seo.js'
 import './database/index.js'
 import { recoverInterruptedRestore } from './database/backup.js'
 
@@ -67,11 +68,13 @@ app.use('/api/admin/projects', adminProjectsRouter)
 // 全站内容：公开读 + 管理写
 app.use('/api', publicContentRouter)
 app.use('/api', publicSettingsRouter)
+app.use('/api', publicNotesRouter)
 app.use('/api/messages', publicMessagesRouter)
 app.use('/uploads', publicUploadsRouter)
 // 管理接口（各自内部已 requireAuth）
 app.use('/api/admin', adminContentRouter)
 app.use('/api/admin', adminSettingsRouter)
+app.use('/api/admin', adminNotesRouter)
 app.use('/api/admin/messages', adminMessagesRouter)
 app.use('/api/admin/media', adminMediaRouter)
 app.use('/api/admin/backups', backupRouter)
@@ -90,13 +93,11 @@ app.use((req, res, next) => {
     return res.status(200).type('html').send('<h1>请先运行 npm run build</h1>')
   }
   // HTML 中注入来自数据库的 SEO meta，分享爬虫无需执行 JS 即可读取
+  const noindex = shouldNoIndex(req)
   const html = injectMeta(fs.readFileSync(indexFile, 'utf8'), req)
-  res.set('Cache-Control', 'no-cache')
-  // 预览页本身不得被收录；数据接口另有 no-store 与 X-Robots-Tag
-  if (req.path === '/preview') {
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate')
-    res.set('X-Robots-Tag', 'noindex, nofollow')
-  }
+  res.set('Cache-Control', noindex ? 'no-store, no-cache, must-revalidate' : 'no-cache')
+  // 预览、后台与未发布笔记详情不得被收录；数据接口另有 no-store 与 X-Robots-Tag
+  if (noindex) res.set('X-Robots-Tag', 'noindex, nofollow')
   res.status(200).type('html').send(html)
 })
 

@@ -5,6 +5,7 @@ import Skills from './components/Skills'
 import Projects from './components/Projects'
 import Experience from './components/Experience'
 import Contact from './components/Contact'
+import NotesArchive from './components/NotesArchive'
 import Footer from './components/Footer'
 import { useSiteSettings } from './hooks/useSiteSettings'
 import { useTitleSync } from './hooks/useTitleSync'
@@ -23,6 +24,7 @@ export default function App() {
         <Projects />
         <Experience />
         <Contact />
+        <NotesArchive />
       </main>
       <Footer />
     </>

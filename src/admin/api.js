@@ -63,6 +63,16 @@ export const adminApi = {
   updateExperience: (id, data) => request(`/api/admin/experiences/${id}`, json('PUT', data)),
   deleteExperience: (id) => request(`/api/admin/experiences/${id}`, { method: 'DELETE' }),
 
+  // 学习笔记
+  listNotes: () => request('/api/admin/notes'),
+  getNote: (id) => request(`/api/admin/notes/${id}`),
+  createNote: (data) => request('/api/admin/notes', json('POST', data)),
+  updateNote: (id, data) => request(`/api/admin/notes/${id}`, json('PUT', data)),
+  deleteNote: (id) => request(`/api/admin/notes/${id}`, { method: 'DELETE' }),
+  publishNote: (id) => request(`/api/admin/notes/${id}/publish`, json('POST', {})),
+  hideNote: (id) => request(`/api/admin/notes/${id}/hide`, json('POST', {})),
+  previewNote: (id) => request(`/api/admin/preview/notes/${id}`),
+
   // 网站设置与 SEO
   getSettings: () => request('/api/admin/settings'),
   saveSettings: (data) => request('/api/admin/settings', json('PUT', data)),

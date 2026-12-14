@@ -10,15 +10,20 @@ import { randomUUID, createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import config from '../config.js'
 import db from './index.js'
+import { runMigrations } from './migrate.js'
 import { withDataLock } from './lock.js'
 
 fs.mkdirSync(config.backupDir, { recursive: true })
 
-const TABLES = [
+// 核心表：所有备份都必须具备，完整性校验绝不降级
+const CORE_TABLES = [
   'projects', 'site_profile', 'about_contents', 'skills_categories', 'skills',
   'experiences', 'media', 'messages', 'site_settings', 'schema_migrations',
 ]
-const AUTOINC = ['projects', 'skills_categories', 'skills', 'experiences', 'media', 'messages']
+// 迁移新增的可选表：旧备份允许缺失，恢复后由 runMigrations 补建；存在时仍参与数据复制与完整性校验
+const OPTIONAL_TABLES = ['notes']
+const TABLES = [...CORE_TABLES, ...OPTIONAL_TABLES]
+const AUTOINC = ['projects', 'skills_categories', 'skills', 'experiences', 'media', 'messages', 'notes']
 const DB_RE = /^backup-db-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.db$/
 const LEGACY_DB_RE = /^backup-[a-zA-Z0-9-]+\.db$/
 const FULL_RE = /^backup-full-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/
@@ -115,15 +120,32 @@ function assertUploadsConsistent(dir = config.uploadDir) {
   }
 }
 
+/** notes 表一旦存在必须具备的完整字段，防止残缺表通过校验 */
+const NOTE_COLUMNS = [
+  'id', 'title', 'slug', 'summary', 'content', 'category', 'tags',
+  'status', 'published_at', 'created_at', 'updated_at',
+]
+
 /** 数据库结构与完整性验证（在快照上执行，不影响主库） */
 function validateDatabaseFile(file) {
   if (!fs.existsSync(file)) throw new Error('数据库快照不存在')
   const probe = new Database(file, { readonly: true })
   try {
-    for (const table of TABLES) {
+    // 核心表缺一不可：完整性校验绝不因新表兼容而降级
+    for (const table of CORE_TABLES) {
       const exists = probe.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name=?").get(table).n
       if (!exists) throw new Error(`备份数据库缺少表：${table}`)
     }
+    // 迁移新增表：旧备份允许缺失（恢复后由 runMigrations 补建）；若存在则校验字段完整
+    for (const table of OPTIONAL_TABLES) {
+      const exists = probe.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name=?").get(table).n
+      if (!exists) continue
+      const cols = probe.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+      for (const column of NOTE_COLUMNS) {
+        if (!cols.includes(column)) throw new Error(`备份数据库表 ${table} 缺少字段：${column}`)
+      }
+    }
+    // 整库级检查不受可选表影响，覆盖所有实际存在的表
     if (probe.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('备份数据库完整性检查失败')
     if (probe.pragma('foreign_key_check').length) throw new Error('备份数据库外键检查失败')
     return Number(probe.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v || 0)
@@ -478,6 +500,10 @@ export function restoreBackup(filename) {
         }
       }
       checkFinalConsistency()
+
+      // 旧备份可能没有迁移新增表（如 notes）：数据复制完成后补跑迁移，建表并登记版本。
+      // 此步在 dbCommitted=true 之后、try 块之内；一旦失败即进入 catch 回滚到 safety 快照，原数据不丢失。
+      runMigrations(db)
 
       const meta = index.items[info.filename] || { type: info.type, createdAt: new Date().toISOString() }
       meta.restores = Array.isArray(meta.restores) ? meta.restores : []

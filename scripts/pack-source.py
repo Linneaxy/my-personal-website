@@ -31,6 +31,7 @@ ROOT_FILES = {
     'package-lock.json',
     'vite.config.js',
     '启动后台管理系统.bat',
+    '个人网站-最终版-实时版.bat',
     '个人网站-最终版.html',
 }
 

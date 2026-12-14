@@ -293,6 +293,30 @@ const migrations = [
       }
     },
   },
+  {
+    version: 9,
+    name: '学习笔记表',
+    up(db) {
+      // 独立内容模块：不写任何种子文章，用户从后台自行添加
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS notes (
+          id           INTEGER PRIMARY KEY AUTOINCREMENT,
+          title        TEXT NOT NULL,
+          slug         TEXT NOT NULL UNIQUE,
+          summary      TEXT NOT NULL DEFAULT '',
+          content      TEXT NOT NULL DEFAULT '',
+          category     TEXT NOT NULL DEFAULT '',
+          tags         TEXT NOT NULL DEFAULT '[]',
+          status       TEXT NOT NULL DEFAULT 'draft',
+          published_at TEXT NOT NULL DEFAULT '',
+          created_at   TEXT NOT NULL,
+          updated_at   TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_slug ON notes(slug);
+        CREATE INDEX IF NOT EXISTS idx_notes_status_published ON notes(status, published_at DESC);
+      `)
+    },
+  },
 ]
 
 export function runMigrations(db) {

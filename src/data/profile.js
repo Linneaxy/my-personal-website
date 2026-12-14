@@ -46,6 +46,9 @@ export function resolveHeroTitle(profile = {}) {
   }
 }
 
+/** 静态快照专用：由 scripts/build-snapshot.mjs 从数据库写入；实时版始终为空 */
+export const notes = []
+
 export const about = {
   eyebrow: '关于我',
   title: '在课堂内外，认真学计算机',
@@ -135,5 +138,6 @@ export const navItems = [
   { label: '技能', href: '#skills' },
   { label: '探索', href: '#projects' },
   { label: '经历', href: '#experience' },
+  { label: '学习笔记', href: '/notes' },
   { label: '联系', href: '#contact' },
 ]

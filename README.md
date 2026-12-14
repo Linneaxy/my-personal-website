@@ -1,6 +1,6 @@
 # liyaxin 的个人网站 · 全站内容管理系统（CMS）
 
-React + Vite 暗色极简风格个人网站，配套 Express + SQLite 后台管理系统。登录 `/admin` 后可管理**整个网站的动态内容**——个人资料、首页介绍、项目、技能、经历、图片素材、访客留言、网站设置（含 SEO 与社交分享）、内容草稿/发布/预览和数据库备份，保存后立即同步到前台，数据重启不丢失。
+React + Vite 暗色极简风格个人网站，配套 Express + SQLite 后台管理系统。登录 `/admin` 后可管理**整个网站的动态内容**——个人资料、首页介绍、项目、技能、经历、学习笔记、图片素材、访客留言、网站设置（含 SEO 与社交分享）、内容草稿/发布/预览和数据库备份，保存后立即同步到前台，数据重启不丢失。
 
 ## 快速开始
 
@@ -63,16 +63,16 @@ npm run build && npm run start
 ### 自动化测试
 
 ```bash
-npm test        # 11 个测试文件，使用独立临时数据目录，不触碰真实数据库
+npm test        # 15 个测试文件，使用独立临时数据目录，不触碰真实数据库
 npm run lint
 npm run build
 ```
 
-覆盖范围：备份与恢复（含回滚、外键、保留策略）、生产配置校验、留言限流与 HMAC、图片解码与失败清理、登录权限与项目 CRUD、内容管理（资料/About/技能双模式/经历）、服务重启后的数据与 Session 持久化、网站设置权限与 SEO 直出、草稿/隐藏/发布与预览鉴权、前台字段兼容与 About 隐藏逻辑。
+覆盖范围：备份与恢复（含回滚、外键、保留策略）、生产配置校验、留言限流与 HMAC、图片解码与失败清理、登录权限与项目 CRUD、内容管理（资料/About/技能双模式/经历）、服务重启后的数据与 Session 持久化、网站设置权限与 SEO 直出、草稿/隐藏/发布与预览鉴权、前台字段兼容与 About 隐藏逻辑、学习笔记 CRUD 与状态过滤、slug 唯一性、Markdown XSS 过滤、笔记 SEO 与快照、前台列表/详情路由。
 
 ### 4. 使用后台
 
-访问 `/admin` 登录，左侧 10 个模块：
+访问 `/admin` 登录，左侧 11 个模块：
 
 | 模块 | 能做什么 |
 |---|---|
@@ -82,6 +82,7 @@ npm run build
 | 项目管理 | 项目卡片增删改查、排序、草稿/发布/隐藏状态筛选、预览、素材库选图 |
 | 技能管理 | 分类与技能增删改查，支持**百分比进度条**和**文字状态标签**两种模式 |
 | 经历管理 | 教育/项目/比赛经历增删改查、排序、草稿/发布/隐藏、预览 |
+| 学习笔记 | Markdown 文章增删改查，标题/slug/摘要/分类/标签/正文，左右分栏实时预览，草稿/发布/隐藏 |
 | 图片素材 | 上传/预览/替换/删除图片，复制路径，删除前检查引用 |
 | 留言管理 | 查看访客留言、已读/未读、删除 |
 | 网站设置 | 基本设置（名称/副标题/Logo/描述/页脚/备案/邮箱）、SEO（Title/Description/Keywords/OG/Canonical）、社交分享、社交链接（增删启用） |
@@ -101,13 +102,20 @@ npm run build
 - 公开 API 只返回 `published` 内容；后端 `hidden` 时 `/api/about` 明确返回 `data:null`，前台据此隐藏 About 正文，不会回退显示本地旧兜底内容。
 - 草稿预览走管理员 Session 鉴权的 `/api/admin/preview/*`，URL 的 `?preview=1` 仅为模式标识；未登录无法读取草稿，预览响应带 `noindex, nofollow` 与 `no-store`，且不会改变发布状态。
 
+### 学习笔记
+
+- 独立栏目，前台 `/notes` 列表（分类筛选、空状态）、`/notes/:slug` 详情；数据全部存于 `notes` 表，不在前端写死文章。
+- 后台编辑器支持 Markdown（标题/列表/引用/链接/图片/行内代码/代码块），左右分栏实时预览；渲染用 `marked` + `isomorphic-dompurify` 消毒，过滤 `<script>`、事件属性与 `javascript:` / `data:` 等危险协议。
+- 状态同样为 `draft` / `published` / `hidden`；公开 API 只返回 `published`，草稿预览需管理员 Session。文章 slug 强制小写连字符格式且唯一，重复或非法会被拒绝。
+- 已发布文章在服务端直出独立 title/description/OG meta；草稿、隐藏、不存在的 slug 一律 `noindex`。笔记数据纳入备份/恢复，旧备份缺 `notes` 表时由迁移补建。
+
 ## API 接口
 
 统一返回 `{ "ok": true, "data": ... }` 或 `{ "ok": false, "error": { "code", "message" } }`。管理接口全部要求登录（未登录返回 401）。
 
 **认证**：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`
 
-**公开读**：`GET /api/profile`、`/api/about`（hidden 时返回 `data:null`）、`/api/settings/public`（仅公开配置白名单）、`/api/skills`、`/api/experiences`、`/api/projects`（均只返回 `published`）、`POST /api/messages`（提交留言）
+**公开读**：`GET /api/profile`、`/api/about`（hidden 时返回 `data:null`）、`/api/settings/public`（仅公开配置白名单）、`/api/skills`、`/api/experiences`、`/api/projects`（均只返回 `published`）、`GET /api/notes`（已发布笔记列表，支持 `?category=`）、`GET /api/notes/:slug`（已发布文章详情）、`POST /api/messages`（提交留言）
 
 **管理写 / 读**（均需登录）：
 - `GET /api/admin/stats`
@@ -116,6 +124,7 @@ npm run build
 - `PUT /api/admin/about/draft`（保存草稿，不影响线上）、`POST /api/admin/about/publish`、`/api/admin/about/hide`、`/api/admin/about/unhide`
 - `GET /api/admin/settings`、`PUT /api/admin/settings`（网站设置完整读写，含校验）
 - `GET /api/admin/preview/about`、`/api/admin/preview/projects/:id`、`/api/admin/preview/experiences/:id`（草稿预览，noindex + 禁止缓存）
+- `GET/POST/PUT/DELETE /api/admin/notes`、`POST /api/admin/notes/:id/publish`、`/api/admin/notes/:id/hide`、`GET /api/admin/preview/notes/:id`（学习笔记管理，需登录）
 - `GET/POST/PUT/DELETE /api/admin/skills`、`/api/admin/skills/categories`
 - `GET/POST/PUT/DELETE /api/admin/experiences`（status 三态）
 - `GET/POST/PUT/DELETE /api/admin/projects`（status 三态）
@@ -127,7 +136,7 @@ npm run build
 
 SQLite 位于 `server/data/site.db`（不在静态目录，浏览器无法下载）。采用**版本化迁移**，`schema_migrations` 记录已执行版本，升级不会重复写种子数据、不会覆盖你的编辑。
 
-当前业务表（10 张）：
+当前业务表（11 张，另含 `schema_migrations` 与 SQLite 内部的 `sqlite_sequence`）：
 
 | 表 | 用途 |
 |---|---|
@@ -138,10 +147,13 @@ SQLite 位于 `server/data/site.db`（不在静态目录，浏览器无法下载
 | `experiences` | 经历；含 `status` 与兼容字段 `is_public` |
 | `media` | 图片素材（含宽高 v7） |
 | `messages` | 访客留言 |
+| `notes` | 学习笔记：title / slug（唯一）/ summary / content（Markdown）/ category / tags / status / published_at / created_at / updated_at |
 | `site_settings` | 网站设置：`basic` / `seo` / `share` / `social_links`（JSON 分组，单行 id=1） |
-| `schema_migrations` | 迁移版本记录（当前 v8） |
+| `schema_migrations` | 迁移版本记录（当前 v9） |
 
 迁移 v8：新增 `site_settings`，并为 `projects` / `experiences` / `about_contents` 增加状态字段；旧数据按 `is_public` 安全转换，不丢失原有内容。管理员配置只在管理 API 中返回，`/api/settings/public` 仅提供公开白名单字段。
+
+迁移 v9：新增 `notes` 表与索引，不写入任何示例文章。恢复旧备份时仅对该表放宽校验，其他表与完整性检查不放宽；恢复后由迁移补建，失败则回滚到恢复前快照。
 
 持久化目录（均已 gitignore）：
 - `server/data/site.db` — 主数据库
@@ -173,7 +185,9 @@ SQLite 位于 `server/data/site.db`（不在静态目录，浏览器无法下载
 src/
   components/       页面区块（API 取数 + 本地兜底，保留原视觉/动画）
   PreviewApp.jsx    草稿预览入口（/preview，管理员 Session 鉴权）
-  admin/            后台（登录、侧边栏容器、10 个模块页面、通用 UI、样式）
+  admin/            后台（登录、侧边栏容器、11 个模块页面、通用 UI、样式）
+  pages/            前台独立页（/notes 列表与 /notes/:slug 详情）
+  lib/              纯函数模块（Markdown 安全渲染、slug、路由解析、导航适配）
   hooks/
     useApiData      前台取数 hook（静态兜底 + 加载/错误状态 + acceptNull）
     useSiteSettings 网站设置读取与社交链接兼容
@@ -181,7 +195,7 @@ src/
   data/profile.js   前台兜底数据 + resolveHeroTitle 字段兼容函数
 server/
   database/         迁移、各模块数据操作、备份恢复、settings 读写
-  routes/           认证/项目/内容/媒体/留言/设置/备份 API
+  routes/           认证/项目/内容/笔记/媒体/留言/设置/备份 API
   seo.js            服务端直出 SEO/OG meta 生成与注入
   validation-settings.js  网站设置输入校验（URL/HTML/长度白名单）
   middleware/       登录鉴权
@@ -197,16 +211,19 @@ scripts/            单文件打包、静态快照、安全源码打包、同时
 - 图片上传：格式白名单（JPG/PNG/GIF/WebP）+ 魔数真实格式校验 + 随机文件名 + 5MB 限制；使用 `sharp` 真正解码全部内容，检查单边尺寸（默认 ≤8000px）与总像素（默认 ≤4000 万），JPEG/PNG/WebP 重编码去掉 EXIF 等元数据，GIF 保留动画不重编码；解码失败、超限或数据库写入失败都会清理未登记文件。素材记录宽高（v7 迁移，旧数据为 0）。站内 `/uploads/` 只读访问并防路径遍历；删除前检查引用。
 - 图片限制可用环境变量调整：`MAX_IMAGE_DIMENSION`（单边像素）、`MAX_IMAGE_PIXELS`（总像素）、`MAX_ANIMATED_FRAMES`（动图帧数上限，默认 60）。
 - 留言：服务端校验 + 蜜罐字段反垃圾 + 同一 IP 15 分钟最多 5 次 + 5 分钟内相同内容拦截；IP 使用服务端密钥 HMAC 摘要（`IP_HASH_SECRET`，未配置时派生自 `SESSION_SECRET`），不明文保存。生产环境通过 `trust proxy` 仅信任一层反向代理，不盲信客户端伪造的转发头。
-- 完整备份/恢复含数据库与图片，恢复前自动安全备份，失败自动回滚；备份文件名严格白名单校验，备份目录不对外公开。`.env`、数据库、上传、备份文件全部 gitignore。
+- 完整备份/恢复含数据库与图片（含 `notes`），恢复前自动安全备份，失败自动回滚；备份文件名严格白名单校验，备份目录不对外公开。`.env`、数据库、上传、备份文件全部 gitignore。
+- Markdown 渲染统一走 DOMPurify 消毒并限制链接协议；前台详情、后台预览与静态快照共用同一渲染函数，未消毒的正文不会写入页面。
 - **源码分享包**：需要把源码发给他人时，用 `python scripts/pack-source.py` 生成 zip。该脚本采用白名单，默认排除真实 `.env`、`.env.*`、`server/data/`（真实数据库 / Session / 上传 / 备份 / WAL）、`node_modules`、`.git` 与临时目录，仅保留 `.env.example` 模板；全程不读取也不打印密钥，不改动本地真实数据。切勿直接压缩整个项目目录分享。
 
 ## 关于静态单文件
 
-`个人网站-最终版.html` 是**静态快照**，双击即可打开、零依赖，但不含动态数据联动。需要后台实时同步请用启动后的网站。重新生成快照：
+`个人网站-最终版.html` 是**静态快照**，双击即可打开、零依赖，但不含动态数据联动。需要后台实时同步请用启动后的网站（双击 `个人网站-最终版-实时版.bat` 或 `启动后台管理系统.bat`）。重新生成快照（会自动把数据库当前数据写入，并在结束后还原源码兜底数据）：
 
 ```bash
-npm run build && node scripts/build-single.mjs
+node scripts/build-snapshot.mjs
 ```
+
+快照中已发布的学习笔记会以页内 `#notes` 存档区块呈现；新发布笔记后需重新生成快照才能看到。
 
 ## 检查
 

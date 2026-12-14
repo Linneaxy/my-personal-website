@@ -2,6 +2,7 @@ import { ArrowUp } from 'lucide-react'
 import { navItems, profile as fallbackProfile } from '../data/profile'
 import { useApiData } from '../hooks/useApiData'
 import { useSiteSettings, resolveSocialLinks } from '../hooks/useSiteSettings'
+import { resolveNavHref } from '../lib/nav'
 import SocialLinks from './SocialLinks'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -13,12 +14,14 @@ export default function Footer() {
   const siteName = basic.siteName || profile.name
   const socials = resolveSocialLinks(settings, profile.socials)
   const copyright = basic.footerCopyright || `© ${CURRENT_YEAR} ${siteName}. 保留所有权利。`
+  const { pathname, protocol } = window.location
+  const navHref = (href) => resolveNavHref(href, pathname, protocol)
 
   return (
     <footer className="footer">
       <div className="container footer__inner">
         <div className="footer__brand">
-          <a className="brand" href="#home">
+          <a className="brand" href={navHref('#home')}>
             {basic.logo ? (
               <img className="brand__logo" src={basic.logo} alt={siteName} />
             ) : (
@@ -30,7 +33,7 @@ export default function Footer() {
 
         <nav className="footer__nav" aria-label="页脚导航">
           {navItems.map(({ label, href }) => (
-            <a key={href} href={href}>{label}</a>
+            <a key={href} href={navHref(href)}>{label}</a>
           ))}
         </nav>
 
@@ -39,7 +42,7 @@ export default function Footer() {
 
       <div className="container footer__bottom">
         <span>{copyright}{basic.icp ? ` · ${basic.icp}` : ''}</span>
-        <a href="#home" aria-label="返回顶部">
+        <a href={navHref('#home')} aria-label="返回顶部">
           返回顶部 <ArrowUp size={14} aria-hidden="true" />
         </a>
       </div>
