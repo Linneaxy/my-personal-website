@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { profile as fallbackProfile } from '../data/profile'
+import { profile as fallbackProfile, resolveHeroTitle } from '../data/profile'
 import { heroMedia } from '../data/decor'
 import { useApiData } from '../hooks/useApiData'
 import { useSiteSettings, resolveSocialLinks } from '../hooks/useSiteSettings'
@@ -11,6 +11,7 @@ export default function Hero() {
   const { data: profile } = useApiData('/api/profile', fallbackProfile)
   const settings = useSiteSettings()
   const socials = resolveSocialLinks(settings, profile.socials)
+  const heroTitle = resolveHeroTitle(profile)
 
   return (
     <section className="hero" id="home">
@@ -49,7 +50,7 @@ export default function Hero() {
 
               <Reveal delay={380}>
                 <p className="hero__subtitle">
-                  {profile.heroTitle[0]}{profile.heroTitle[1]}
+                  {heroTitle.top}{heroTitle.accent}
                 </p>
               </Reveal>
             </div>

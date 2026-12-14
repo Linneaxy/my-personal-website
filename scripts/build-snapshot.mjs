@@ -103,6 +103,14 @@ export const projects = ${JSON.stringify(projects, null, 2)}
 export const experience = ${JSON.stringify(experience, null, 2)}
 
 export const navItems = ${JSON.stringify(navItems, null, 2)}
+
+// 与源码一致：兼容 API 的 heroTitleTop/heroAccent 与兜底的 heroTitle[]
+export function resolveHeroTitle(profile = {}) {
+  return {
+    top: profile.heroTitleTop ?? profile.heroTitle?.[0] ?? '',
+    accent: profile.heroAccent ?? profile.heroTitle?.[1] ?? '',
+  }
+}
 `
 
 function run(command, args) {

@@ -33,6 +33,19 @@ export const profile = {
   ],
 }
 
+/**
+ * 兼容两种 Hero 标题数据结构：
+ * - 后端 /api/profile 返回 { heroTitleTop, heroAccent }
+ * - 本地兜底数据使用 { heroTitle: [top, accent] }
+ * 始终返回字符串，避免出现 undefined 导致运行时错误。
+ */
+export function resolveHeroTitle(profile = {}) {
+  return {
+    top: profile.heroTitleTop ?? profile.heroTitle?.[0] ?? '',
+    accent: profile.heroAccent ?? profile.heroTitle?.[1] ?? '',
+  }
+}
+
 export const about = {
   eyebrow: '关于我',
   title: '在课堂内外，认真学计算机',
