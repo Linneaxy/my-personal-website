@@ -45,6 +45,7 @@ const a = getAbout() || {}
 const about = {
   eyebrow: a.eyebrow ?? '',
   title: a.title ?? '',
+  description: a.description ?? '',
   paragraphs: a.paragraphs ?? [],
   highlights: a.highlights ?? [],
 }

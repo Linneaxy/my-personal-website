@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Loader2, ArrowLeft } from 'lucide-react'
+import AboutContent from './components/AboutContent'
 
 /**
  * 草稿预览页：仅管理员 Session 可访问，读取管理预览 API。
@@ -57,23 +58,8 @@ function PreviewTag({ item }) {
 }
 
 function AboutPreview({ data }) {
-  return (
-    <section className="section section--about">
-      <div className="container">
-        <div className="about__card">
-          <span className="about__label">{data.eyebrow}</span>
-          <h2 className="about__title">{data.title}</h2>
-          <p className="about__desc">{data.description}</p>
-          <div className="about__notes">
-            {(data.paragraphs || []).map((p, i) => (
-              <p className="about__note" key={i}>{typeof p === 'string' ? p : p.text || JSON.stringify(p)}</p>
-            ))}
-          </div>
-          <PreviewTag item={data} />
-        </div>
-      </div>
-    </section>
-  )
+  // 与正式发布页复用同一内容结构，避免预览与线上显示不一致
+  return <AboutContent about={data} footer={<PreviewTag item={data} />} />
 }
 
 function ProjectPreview({ data }) {
