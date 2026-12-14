@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2, Save, Loader2, Eye, EyeOff, Send, FileText, X } f
 import { adminApi } from '../api'
 import { Modal, ConfirmDialog, Toast, PageHead, ErrorBox, Loading, Field, Empty } from '../ui'
 import { renderMarkdown } from '../../lib/markdown'
-import { slugify } from '../../lib/slug'
+import { uniqueSlug } from '../../lib/slug'
 
 const STATUS_META = {
   published: { label: '已发布', cls: 'is-public' },
@@ -51,10 +51,13 @@ export default function NotesPage() {
       : { ...emptyForm() })
   }
 
+  const takenSlugs = items.map((item) => item.slug)
+
   const set = (key, value) => {
     setForm((prev) => {
       if (key === 'title' && !prev.slugTouched) {
-        return { ...prev, title: value, slug: slugify(value) }
+        // 自动生成时避开已有 slug；用户手动改过 slug 后不再覆盖
+        return { ...prev, title: value, slug: uniqueSlug(value, takenSlugs) }
       }
       return { ...prev, [key]: value }
     })

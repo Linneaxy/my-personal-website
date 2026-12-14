@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { renderMarkdown } from '../src/lib/markdown.js'
-import { slugify } from '../src/lib/slug.js'
+import { slugify, uniqueSlug, isValidSlug } from '../src/lib/slug.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
@@ -64,6 +64,47 @@ test('slug：由标题生成小写连字符格式', () => {
 test('slug：符合后端校验的纯英文标题', () => {
   const s = slugify('Node.js Getting Started')
   assert.match(s, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  assert.equal(isValidSlug(s), true)
+})
+
+test('slug：纯中文标题生成非空且合法的固定 slug', () => {
+  const s = slugify('数据结构与算法')
+  assert.ok(s.length > 0, '纯中文标题不能生成空 slug')
+  assert.equal(isValidSlug(s), true)
+  assert.match(s, /^note-[a-z0-9]{8}$/)
+  assert.equal(s, slugify('数据结构与算法'), '同一标题应得到稳定 slug')
+  assert.notEqual(slugify('数据结构与算法'), slugify('数据库基础'))
+})
+
+test('slug：emoji 与其他非英文标题也能生成合法 slug', () => {
+  for (const title of ['学习笔记 📚', 'Записки', 'ノート', '💻']) {
+    const s = slugify(title)
+    assert.ok(s.length > 0, `${title} 不应为空`)
+    assert.equal(isValidSlug(s), true, `${title} 应生成合法 slug：${s}`)
+  }
+})
+
+test('slug：英文标题原有规则不受影响', () => {
+  assert.equal(slugify('React Hooks'), 'react-hooks')
+  assert.equal(slugify('Node.js  Getting Started'), 'node-js-getting-started')
+  assert.equal(slugify('  JavaScript 入门 '), 'javascript')
+})
+
+test('slug：重复标题自动追加序号，不覆盖已有 slug', () => {
+  assert.equal(uniqueSlug('数据结构与算法', []), slugify('数据结构与算法'))
+  assert.equal(uniqueSlug('数据结构与算法', [slugify('数据结构与算法')]), `${slugify('数据结构与算法')}-2`)
+  assert.equal(uniqueSlug('React Hooks', ['react-hooks']), 'react-hooks-2')
+  assert.equal(uniqueSlug('React Hooks', ['react-hooks', 'react-hooks-2']), 'react-hooks-3')
+  assert.equal(uniqueSlug('React Hooks', ['react-hooks', 'react-hooks-2'], 'react-hooks-2'), 'react-hooks-2')
+  const result = uniqueSlug('React Hooks', ['react-hooks', 'react-hooks-2'])
+  assert.equal(isValidSlug(result), true)
+})
+
+test('slug：超长英文标题截断后仍符合后端 100 字符限制', () => {
+  const s = slugify('word '.repeat(60))
+  assert.ok(s.length <= 100)
+  assert.equal(isValidSlug(s), true)
+  assert.ok(!s.endsWith('-'))
 })
 
 /* ---------- 后台接线 ---------- */

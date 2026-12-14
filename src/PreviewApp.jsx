@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, ArrowLeft } from 'lucide-react'
 import AboutContent from './components/AboutContent'
+import { renderMarkdown } from './lib/markdown'
 
 /**
  * 草稿预览页：仅管理员 Session 可访问，读取管理预览 API。
@@ -16,7 +17,8 @@ export default function PreviewApp() {
 
   const previewUrl = type === 'about' ? '/api/admin/preview/about'
     : type === 'project' && id ? `/api/admin/preview/projects/${id}`
-      : type === 'experience' && id ? `/api/admin/preview/experiences/${id}` : ''
+      : type === 'experience' && id ? `/api/admin/preview/experiences/${id}`
+        : type === 'note' && id ? `/api/admin/preview/notes/${id}` : ''
 
   useEffect(() => {
     document.title = '内容预览 · 仅管理员可见'
@@ -45,6 +47,7 @@ export default function PreviewApp() {
         {data && type === 'about' && <AboutPreview data={data} />}
         {data && type === 'project' && <ProjectPreview data={data} />}
         {data && type === 'experience' && <ExperiencePreview data={data} />}
+        {data && type === 'note' && <NotePreview data={data} />}
       </div>
     </div>
   )
@@ -104,6 +107,34 @@ function ExperiencePreview({ data }) {
           <div className="timeline__tags">
             {(data.tags || []).map((tag, i) => <span key={i}>{tag}</span>)}
           </div>
+          <PreviewTag item={data} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * 笔记草稿预览：与前台详情页共用字段与 .note-prose 暗色排版。
+ * 正文统一走 renderMarkdown 消毒，预览只读，不会改变文章发布状态。
+ */
+function NotePreview({ data }) {
+  return (
+    <section className="notes-page">
+      <div className="container notes-section">
+        <div className="notes-item">
+          <div className="notes-item__head">
+            {data.category && <span className="notes-item__cat">{data.category}</span>}
+            {data.slug && <code className="notes-item__date">/notes/{data.slug}</code>}
+          </div>
+          <h2 className="notes-item__title">{data.title}</h2>
+          {data.summary && <p className="notes-item__summary">{data.summary}</p>}
+          {(data.tags || []).length > 0 && (
+            <div className="notes-item__tags">
+              {data.tags.map((tag, i) => <span key={i}>{tag}</span>)}
+            </div>
+          )}
+          <div className="note-prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(data.content || '') }} />
           <PreviewTag item={data} />
         </div>
       </div>
